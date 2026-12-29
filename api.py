@@ -12,10 +12,25 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import persist
 from engine import BATCH_HOURS, World
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-world = World(os.getenv("GENESIS_DB", "genesis.db"))
+DB_PATH = os.getenv("GENESIS_DB", "genesis.db")
+BACKUP_SECONDS = 300
+store = persist.from_env()
+persist.restore(DB_PATH, store)
+world = World(DB_PATH)
+
+
+def cloud_backup() -> None:
+    """A failed backup is logged and retried later; it never stops the simulation."""
+    if store is None:
+        return
+    try:
+        persist.backup(world, store)
+    except Exception as error:  # message only: never log the connection string
+        logging.error("cloud backup failed: %s", type(error).__name__)
 
 
 def autosave() -> None:
@@ -30,6 +45,7 @@ def autosave() -> None:
 
 
 async def loop() -> None:
+    last_backup = 0.0
     while True:
         try:
             done = await asyncio.to_thread(world.advance)
@@ -37,6 +53,9 @@ async def loop() -> None:
         except Exception:
             logging.exception("tick failed")
             done = 0
+        if done < BATCH_HOURS and time.monotonic() - last_backup >= BACKUP_SECONDS:
+            await asyncio.to_thread(cloud_backup)
+            last_backup = time.monotonic()
         await asyncio.sleep(0 if done == BATCH_HOURS else 5)
 
 
@@ -45,6 +64,7 @@ async def lifespan(_: FastAPI):
     task = asyncio.create_task(loop())
     yield
     task.cancel()
+    await asyncio.to_thread(cloud_backup)
 
 
 app = FastAPI(title="GENESIS", lifespan=lifespan)
@@ -94,6 +114,7 @@ async def load_world(request: Request, x_admin_token: str = Header("")) -> dict:
             await asyncio.to_thread(world.load, path)
         except ValueError as error:
             raise HTTPException(400, str(error))
+    await asyncio.to_thread(cloud_backup)
     return {"loaded": True}
 
 
@@ -154,7 +175,9 @@ class Newcomer(BaseModel):
 def add_citizen(body: Newcomer, x_admin_token: str = Header("")) -> dict:
     founder(x_admin_token)
     try:
-        return {"id": world.add_newcomer(body.name, body.gender)}
+        cid = world.add_newcomer(body.name, body.gender)
+        cloud_backup()
+        return {"id": cid}
     except ValueError as error:
         raise HTTPException(400, str(error))
 
@@ -178,4 +201,5 @@ def get_community() -> dict:
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
     founder(x_admin_token)
     world.control(body.paused, body.speed)
+    cloud_backup()
     return world.state()

@@ -42,3 +42,9 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
   Plain HTML instead of React + TypeScript, so there is no build step.
 - Phase 8: `/dashboard` (overview, citizens, family, economy, history, controls), save/load,
   daily snapshots in `snapshots/`. Tuned job choice. relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+
+## Persistence on Render
+Set `DATABASE_URL` (a PostgreSQL connection string) in Render's environment. The world is copied
+there every 5 minutes, on founder actions and on shutdown, and restored when the local file is
+missing. Without it, a redeploy still wipes the world. A crash can lose up to 5 minutes of founder
+actions. Run only one instance.

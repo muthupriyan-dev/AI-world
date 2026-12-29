@@ -1,0 +1,29 @@
+# GENESIS: Phase 1 (Foundation)
+
+## Architecture
+React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
+The core uses only the Python standard library. No LLM needed.
+
+## Time
+1 real week = 1 sim year, so 1 sim day = about 27.6 real minutes, 30 days = about 13.8 hours.
+The original spec's "16.8 hours per day" contradicts the weekly rule; the weekly rule wins.
+Time keeps running while the server is off (unless paused); missed hours are processed on restart.
+
+## Lifecycle
+start -> load or create world -> every 5 s: compute target hour -> each citizen ticks
+(needs -> utility decision -> effects) -> save in one transaction.
+
+## Schema
+`world` (clock anchors, pause, speed, seed), `citizens` (identity, parents, traits, needs), `events`.
+
+## Run
+    python -m unittest -v
+    pip install -r requirements.txt
+    GENESIS_ADMIN_TOKEN=your-secret uvicorn api:app --host 0.0.0.0 --port $PORT
+GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
+
+## Limits and plan
+- SQLite needs a persistent disk. On ephemeral hosting the world is lost on redeploy/restart.
+- SQLAlchemy/PostgreSQL not yet used.
+- Food is unlimited; no memory, relationships or death yet.
+- Next: 2 intelligence/memory, 3 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

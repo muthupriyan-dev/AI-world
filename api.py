@@ -6,6 +6,7 @@ import secrets
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from engine import World
@@ -36,6 +37,11 @@ app = FastAPI(title="GENESIS", lifespan=lifespan)
 class Control(BaseModel):
     paused: bool | None = None
     speed: float | None = Field(None, gt=0, le=1000)
+
+
+@app.get("/")
+def home() -> FileResponse:
+    return FileResponse(os.path.join(os.path.dirname(__file__), "index.html"))
 
 
 @app.get("/world")

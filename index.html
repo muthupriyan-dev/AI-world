@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GENESIS</title>
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif}canvas{display:block;touch-action:none}
+.box{position:fixed;left:8px;right:8px;padding:8px 12px;border-radius:10px;background:#000a;color:#fff;font-size:14px;white-space:pre-line}
+#top{top:8px}#info{bottom:8px;display:none}
+</style></head><body>
+<div id="top" class="box">Connecting…</div><div id="info" class="box"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+const renderer = new THREE.WebGLRenderer({antialias: true});
+document.body.appendChild(renderer.domElement);
+const resize = () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
+addEventListener("resize", resize); resize();
+const ambient = new THREE.AmbientLight(0xffffff, 0.6), sun = new THREE.DirectionalLight(0xffffff, 0.8);
+sun.position.set(20, 30, 10); scene.add(ambient, sun);
+
+const mat = c => new THREE.MeshLambertMaterial({color: c});
+function mesh(geo, color, x, y, z, parent = scene) {
+  const m = new THREE.Mesh(geo, mat(color)); m.position.set(x, y, z); parent.add(m); return m;
+}
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+mesh(box(80, 1, 80), 0x5a9b47, 0, -0.5, 0);           // ground
+mesh(box(80, 0.05, 3), 0x8a7a62, 0, 0.02, 0);          // roads
+mesh(box(3, 0.05, 80), 0x8a7a62, 0, 0.03, 0);
+mesh(box(14, 0.1, 80), 0x3d8bd4, -33, 0.05, 0);        // water
+mesh(box(14, 0.1, 12), 0x9c7a3c, 14, 0.06, 12);        // farm
+for (let i = 0; i < 35; i++) mesh(box(13, 0.4, 0.15), 0xc9b84a, 14, 0.2, 6.5 + i % 7 * 1.8);
+mesh(new THREE.CylinderGeometry(4, 4, 0.1, 24), 0xb8a98a, 0, 0.08, 0); // community space
+for (let i = 0; i < 60; i++) {
+  const x = -22 + (i * 17) % 58, z = (i % 2 ? 1 : -1) * (24 + (i * 7) % 14);
+  mesh(new THREE.CylinderGeometry(0.2, 0.3, 1.4), 0x6b4a2b, x, 0.7, z);
+  mesh(new THREE.ConeGeometry(1.2, 2.8, 8), 0x2f6b34, x, 2.6, z);
+}
+function building(x, z, wall, roof, size = 3) {
+  mesh(box(size, 2, size), wall, x, 1, z);
+  mesh(new THREE.ConeGeometry(size * 0.8, 1.6, 4), roof, x, 2.8, z).rotation.y = Math.PI / 4;
+}
+const homeAt = i => ({x: -6 - (i % 4) * 5, z: -7 - Math.floor(i / 4) * 5});
+let houses = 0, schoolBuilt = false;
+
+const people = new Map();
+function figure(c) {
+  const g = new THREE.Group(), color = c.gender === "female" ? 0xd4487a : 0x3563c9;
+  mesh(new THREE.CylinderGeometry(0.3, 0.4, 1, 8), color, 0, 1, 0, g);
+  mesh(new THREE.SphereGeometry(0.32, 10, 10), 0xc68a5e, 0, 1.8, 0, g);
+  const legs = [-0.15, 0.15].map(x => mesh(box(0.18, 0.5, 0.18), 0x333333, x, 0.25, 0, g));
+  g.position.set(0, 0, 0); scene.add(g);
+  return {g, legs, target: new THREE.Vector3(), data: c};
+}
+function place(c, hour) {
+  const spread = (c.id % 5) - 2, home = homeAt((c.id - 1) % Math.max(houses, 1));
+  if (c.activity === "sleep" || c.activity === "eat") return [home.x + spread * 0.5, home.z + 2.3];
+  if (c.activity === "work" && c.job === "farmer") return [14 + spread * 2, 12 + (c.id % 3) * 2];
+  if (c.activity === "work" && c.job === "builder") return [-24 + spread, 8 + (c.id % 4)];
+  if (c.activity === "study" && schoolBuilt) return [9 + spread * 0.6, -6.5];
+  if (c.activity === "explore") return [((c.id * 13 + hour * 7) % 40) - 18, ((c.id * 5 + hour * 11) % 30) - 15];
+  return [spread * 1.1, (c.id % 3) - 1];
+}
+
+const rain = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({color: 0xaaccff, size: 0.15}));
+rain.geometry.setAttribute("position", new THREE.Float32BufferAttribute(
+  Array.from({length: 3000}, (_, i) => i % 3 === 1 ? Math.random() * 30 : Math.random() * 60 - 30), 3));
+scene.add(rain);
+const SKY = {Spring: 0x9fd4ff, Summer: 0x7fc8ff, Autumn: 0x8a9bb0, Winter: 0xc4d4e4};
+
+async function get(path) {
+  const r = await fetch(path); if (!r.ok) throw new Error(r.status); return r.json();
+}
+async function refresh() {
+  try {
+    const [w, e, s] = await Promise.all([get("/world"), get("/economy"), get("/community")]);
+    const t = w.time, dark = t.is_night;
+    scene.background = new THREE.Color(dark ? 0x0b1026 : SKY[t.season]);
+    ambient.intensity = dark ? 0.3 : 0.65; sun.intensity = dark ? 0.1 : 0.8;
+    rain.visible = t.season === "Autumn";
+    while (houses < e.houses) { const h = homeAt(houses++); building(h.x, h.z, 0xe8d3b0, 0xa8452f); }
+    if (s.school && !schoolBuilt) { building(9, -10, 0xf0e6c8, 0x2f5f8a, 6); schoolBuilt = true; }
+    const alive = w.citizens.filter(c => c.stage !== "deceased");
+    for (const c of alive) {
+      if (!people.has(c.id)) people.set(c.id, figure(c));
+      const p = people.get(c.id); p.data = c;
+      const [x, z] = place(c, t.hour); p.target.set(x, 0, z);
+      p.g.scale.setScalar(c.age < 3 ? 0.4 : c.age < 13 ? 0.6 : c.age < 18 ? 0.8 : 1);
+    }
+    for (const [id, p] of people) if (!alive.some(c => c.id === id)) { scene.remove(p.g); people.delete(id); }
+    document.getElementById("top").textContent =
+      `Year ${t.year} · Day ${t.day} · ${t.hour}:00 · ${t.season}${w.paused ? " · PAUSED" : ""}\n` +
+      `Population ${alive.length} · Food ${Math.round(e.food)} · Houses ${e.houses}`;
+  } catch (err) {
+    document.getElementById("top").textContent = "Server unreachable. Retrying…";
+  }
+  setTimeout(refresh, 5000);
+}
+
+// camera: drag to rotate, pinch or wheel to zoom, tap a citizen to inspect
+let angle = 0.8, dist = 42, moved = 0, pinched = false;
+const touches = new Map(), ray = new THREE.Raycaster(), canvas = renderer.domElement;
+const zoom = f => dist = Math.max(10, Math.min(90, dist * f));
+const gap = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); };
+canvas.addEventListener("pointerdown", ev => { if (!touches.size) { moved = 0; pinched = false; } touches.set(ev.pointerId, ev); });
+canvas.addEventListener("pointermove", ev => {
+  const old = touches.get(ev.pointerId); if (!old) return;
+  if (touches.size === 2) { pinched = true; const before = gap(); touches.set(ev.pointerId, ev); zoom(before / Math.max(gap(), 1)); return; }
+  angle += (ev.clientX - old.clientX) * 0.008; moved += Math.abs(ev.clientX - old.clientX) + Math.abs(ev.clientY - old.clientY);
+  touches.set(ev.pointerId, ev);
+});
+canvas.addEventListener("pointercancel", ev => touches.delete(ev.pointerId));
+canvas.addEventListener("pointerup", ev => {
+  touches.delete(ev.pointerId); if (moved > 8 || pinched) return;
+  ray.setFromCamera({x: ev.clientX / innerWidth * 2 - 1, y: -ev.clientY / innerHeight * 2 + 1}, camera);
+  const hit = [...people.values()].find(p => ray.intersectObject(p.g, true).length);
+  const info = document.getElementById("info"), c = hit && hit.data;
+  info.style.display = c ? "block" : "none";
+  if (c) info.textContent = `${c.name} · ${c.age} · ${c.stage}\n${c.job || "no job"} · ${c.activity}\n` +
+    `Health ${Math.round(c.health)} · Happiness ${Math.round(c.happiness)}`;
+});
+addEventListener("wheel", ev => zoom(ev.deltaY > 0 ? 1.1 : 0.9));
+
+function animate(ms) {
+  for (const p of people.values()) {
+    const step = p.target.clone().sub(p.g.position); step.y = 0;
+    const walking = step.length() > 0.1;
+    if (walking) { p.g.rotation.y = Math.atan2(step.x, step.z); p.g.position.add(step.clampLength(0, 0.06)); }
+    p.legs.forEach((leg, i) => leg.rotation.x = walking ? Math.sin(ms / 120 + i * Math.PI) * 0.6 : 0);
+    const a = p.data.activity;
+    p.g.rotation.x = !walking && a === "work" ? Math.abs(Math.sin(ms / 300)) * 0.35 : 0;
+    p.g.position.y = !walking && a === "socialize" ? Math.abs(Math.sin(ms / 250 + p.data.id)) * 0.12 : 0;
+  }
+  const pos = rain.geometry.attributes.position;
+  if (rain.visible) { for (let i = 0; i < pos.count; i++) pos.setY(i, (pos.getY(i) - 0.4 + 30) % 30); pos.needsUpdate = true; }
+  camera.position.set(Math.sin(angle) * dist, dist * 0.7, Math.cos(angle) * dist);
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+refresh(); requestAnimationFrame(animate);
+</script></body></html>

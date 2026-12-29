@@ -1,5 +1,6 @@
 """Persistence (SQLite) and the simulation loop."""
 import json
+import os
 import random
 import sqlite3
 import time
@@ -34,6 +35,8 @@ CREATE TABLE IF NOT EXISTS employment_history(
  id INTEGER PRIMARY KEY, citizen_id INTEGER REFERENCES citizens(id),
  job TEXT, start_day INTEGER, end_day INTEGER);
 """
+BATCH_HOURS = 240  # short transactions while catching up after downtime
+AVAILABLE = ("socialize", "idle", "eat", "explore", "create")  # not asleep, working or studying
 COLS = [f.name for f in fields(Citizen)]
 
 
@@ -43,6 +46,9 @@ class World:
         self.mortality = mortality
         self.path = path
         now = time.time() if now is None else now
+        db = sqlite3.connect(path, timeout=30)
+        db.execute("PRAGMA journal_mode=WAL")
+        db.close()
         with self._db() as db:
             for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA + ";" + society.SCHEMA + ";" + tamil_chat.SCHEMA).split(";"):
                 if statement.strip():
@@ -63,13 +69,13 @@ class World:
                        ("Aadhi and Nila arrived",))
 
     @contextmanager
-    def _db(self):
-        """One write transaction: all of it is saved, or none of it."""
+    def _db(self, write: bool = True):
+        """One transaction. Readers use write=False so they never wait for a tick."""
         db = sqlite3.connect(self.path, timeout=30, isolation_level=None)
         db.row_factory = sqlite3.Row
         try:
             db.execute("PRAGMA foreign_keys=ON")
-            db.execute("BEGIN IMMEDIATE")
+            db.execute("BEGIN IMMEDIATE" if write else "BEGIN")
             yield db
             db.execute("COMMIT")
         except BaseException:
@@ -90,7 +96,7 @@ class World:
                                        "skills": json.loads(r["skills"] or "{}")}))
                 for r in db.execute("SELECT * FROM citizens ORDER BY id")]
 
-    def advance(self, now: float | None = None, max_hours: int = 2000) -> int:
+    def advance(self, now: float | None = None, max_hours: int = BATCH_HOURS) -> int:
         """Process pending sim hours (also catches up after downtime)."""
         now = time.time() if now is None else now
         with self._db() as db:
@@ -153,14 +159,14 @@ class World:
             if a.activity != "socialize" or a.id in busy:
                 continue
             free = [b for b in people
-                    if b.id != a.id and b.id not in busy and b.activity != "sleep"]
+                    if b.id != a.id and b.id not in busy and b.activity in AVAILABLE]
             if free:
                 b = rng.choice(free)
                 memory.converse(db, a, b, hour, rng, eco)
                 busy |= {a.id, b.id}
 
     def memories(self, cid: int, limit: int = 50) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM memories WHERE citizen_id=? ORDER BY hour DESC, id DESC LIMIT ?",
                 (cid, limit))]
@@ -168,7 +174,7 @@ class World:
     def conversations(self, citizen_id: int | None = None, category: str | None = None,
                       mood: str | None = None, q: str | None = None,
                       limit: int = 30, offset: int = 0) -> dict:
-        with self._db() as db:
+        with self._db(write=False) as db:
             names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM citizens")}
             clauses, params = [], []
             if citizen_id is not None:
@@ -226,22 +232,22 @@ class World:
             return {"items": items, "total": total, "counts": counts}
 
     def history(self, limit: int = 120) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             rows = db.execute("SELECT * FROM history ORDER BY day DESC LIMIT ?", (max(1, min(limit, 1000)),)).fetchall()
             return [dict(r) | {"year": r["day"] // 365 + 1, "doy": r["day"] % 365 + 1} for r in reversed(rows)]
 
     def employment_history(self, cid: int) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM employment_history WHERE citizen_id=? ORDER BY start_day DESC, id DESC", (cid,))]
 
     def relationships(self) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             return [dict(r) | {"stage": relationships.stage(r)} for r in
                     db.execute("SELECT * FROM relationships ORDER BY a_id, b_id")]
 
     def events(self, limit: int = 100) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))]
 
@@ -261,7 +267,7 @@ class World:
             return cid
 
     def family_tree(self) -> list[dict]:
-        with self._db() as db:
+        with self._db(write=False) as db:
             people = self._citizens(db)
             bonds = db.execute("SELECT * FROM relationships WHERE bond IS NOT NULL").fetchall()
         return [{"id": c.id, "name": c.name, "generation": c.generation,
@@ -272,7 +278,7 @@ class World:
                 for c in people]
 
     def economy(self) -> dict:
-        with self._db() as db:
+        with self._db(write=False) as db:
             e = dict(db.execute("SELECT * FROM economy").fetchone())
             alive = [c for c in self._citizens(db) if c.death_day is None]
         jobs = [c.job for c in alive if c.job]
@@ -282,7 +288,7 @@ class World:
                     "jobs": {j: jobs.count(j) for j in set(jobs)}}
 
     def community(self) -> dict:
-        with self._db() as db:
+        with self._db(write=False) as db:
             people = self._citizens(db)
             bonds = db.execute("SELECT * FROM relationships").fetchall()
             return dict(db.execute("SELECT * FROM society").fetchone()) | {
@@ -290,23 +296,23 @@ class World:
                 "friend_groups": society.friend_groups(people, bonds)}
 
     def save(self, target: str) -> str:
-        """Consistent copy of the whole world, even while it is running."""
-        src, dst = sqlite3.connect(self.path), sqlite3.connect(target)
+        """Consistent copy of the whole world. A half-written file is never left at target."""
+        partial = target + ".tmp"
+        src, dst = sqlite3.connect(self.path), sqlite3.connect(partial)
         try:
             src.backup(dst)
         finally:
             src.close()
             dst.close()
+        os.replace(partial, target)
         return target
 
     def load(self, source: str) -> None:
         src = sqlite3.connect(source)
         try:
-            tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            if not {"world", "citizens", "events"} <= tables:
-                raise ValueError("not a GENESIS save")
+            self._validate(src)
             self.save(self.path + ".before-load")
-            dst = sqlite3.connect(self.path)
+            dst = sqlite3.connect(self.path, timeout=30)
             try:
                 src.backup(dst)
             finally:
@@ -316,6 +322,19 @@ class World:
         finally:
             src.close()
         World(self.path, mortality=self.mortality)  # upgrades older saves
+
+    @staticmethod
+    def _validate(src) -> None:
+        """Check the upload fully before the live world is touched."""
+        need = {"world": {"anchor_real", "anchor_world", "speed", "paused", "processed_hour", "seed"},
+                "citizens": {"id", "name", "gender", "birth_day", "generation", "traits"},
+                "events": {"hour", "kind", "detail"}}
+        ok = src.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+        for table, cols in need.items():
+            ok = ok and cols <= {r[1] for r in src.execute(f"PRAGMA table_info({table})")}
+        ok = ok and all(src.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("world", "citizens"))
+        if not ok:
+            raise ValueError("not a GENESIS save")
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:
@@ -331,7 +350,7 @@ class World:
                         w["paused"] if paused is None else int(paused)))
 
     def state(self) -> dict:
-        with self._db() as db:
+        with self._db(write=False) as db:
             w = db.execute("SELECT * FROM world").fetchone()
             hour = w["processed_hour"]
             return {"time": clock.calendar(hour), "paused": bool(w["paused"]),

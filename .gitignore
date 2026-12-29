@@ -2,3 +2,6 @@ genesis.db
 __pycache__/
 snapshots/
 *.before-load
+*.db-wal
+*.db-shm
+*.tmp

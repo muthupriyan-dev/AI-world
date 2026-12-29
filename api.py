@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from engine import World
+from engine import BATCH_HOURS, World
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 world = World(os.getenv("GENESIS_DB", "genesis.db"))
@@ -20,12 +20,13 @@ world = World(os.getenv("GENESIS_DB", "genesis.db"))
 
 def autosave() -> None:
     """One snapshot per real day, keeping the last 7."""
-    os.makedirs("snapshots", exist_ok=True)
-    target = os.path.join("snapshots", time.strftime("%Y-%m-%d.db"))
+    folder = os.path.join(os.path.dirname(os.path.abspath(world.path)), "snapshots")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, time.strftime("%Y-%m-%d.db"))
     if not os.path.exists(target):
         world.save(target)
-        for old in sorted(os.listdir("snapshots"))[:-7]:
-            os.remove(os.path.join("snapshots", old))
+        for old in sorted(f for f in os.listdir(folder) if f.endswith(".db"))[:-7]:
+            os.remove(os.path.join(folder, old))
 
 
 async def loop() -> None:
@@ -36,7 +37,7 @@ async def loop() -> None:
         except Exception:
             logging.exception("tick failed")
             done = 0
-        await asyncio.sleep(0 if done == 2000 else 5)
+        await asyncio.sleep(0 if done == BATCH_HOURS else 5)
 
 
 @asynccontextmanager
@@ -49,6 +50,9 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="GENESIS", lifespan=lifespan)
 os.makedirs(os.path.join(BASE_DIR, "static"), exist_ok=True)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
+
+
+MAX_SAVE_BYTES = 100 * 1024 * 1024
 
 
 class Control(BaseModel):
@@ -80,9 +84,14 @@ async def load_world(request: Request, x_admin_token: str = Header("")) -> dict:
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "upload.db")
         with open(path, "wb") as f:
-            f.write(await request.body())
+            size = 0
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_SAVE_BYTES:
+                    raise HTTPException(413, "save file too large")
+                f.write(chunk)
         try:
-            world.load(path)
+            await asyncio.to_thread(world.load, path)
         except ValueError as error:
             raise HTTPException(400, str(error))
     return {"loaded": True}
@@ -144,7 +153,10 @@ class Newcomer(BaseModel):
 @app.post("/citizens")
 def add_citizen(body: Newcomer, x_admin_token: str = Header("")) -> dict:
     founder(x_admin_token)
-    return {"id": world.add_newcomer(body.name, body.gender)}
+    try:
+        return {"id": world.add_newcomer(body.name, body.gender)}
+    except ValueError as error:
+        raise HTTPException(400, str(error))
 
 
 @app.get("/family")

@@ -1,4 +1,4 @@
-# GENESIS: Phases 1-5
+# GENESIS: Phases 1-6
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -36,4 +36,6 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
 - Relatives up to first cousins and grandparents can never pair. 
 - Phase 5: jobs by need then talent, skill growth, food and housing limit births, wages from a
   fixed treasury, food price follows supply. `GET /economy`. No citizen-to-citizen trade yet.
-- Next: 6 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Phase 6: school, owner-run businesses, elections every 4 years once there are 5 adults, yearly
+  tax vote, Founding Day, friend groups. `GET /community`.
+- Next: 7 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

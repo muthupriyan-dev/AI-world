@@ -110,6 +110,17 @@ class GenesisTest(unittest.TestCase):
         self.assertTrue(all(c["health"] > 50 for c in s["citizens"]))
         self.assertTrue(all(c["job"] is None for c in s["citizens"] if c["age"] < 18))
 
+    def test_government_emerges_only_with_enough_adults(self):
+        w = World(self.path, now=0, mortality=False)
+        self.run_all(w, WEEK // 52)
+        self.assertIsNone(w.community()["leader"])
+        for i, gender in enumerate(("male", "female", "male")):
+            w.add_newcomer(f"N{i}", gender)
+        self.run_all(w, WEEK // 26)
+        self.assertIsNotNone(w.community()["leader"])
+        e = w.economy()
+        self.assertAlmostEqual(e["treasury"] + e["citizen_money"], 1000, places=4)
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

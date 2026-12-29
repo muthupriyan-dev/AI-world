@@ -28,12 +28,14 @@ def after_tick(e: dict, c, people: list, pop: int) -> None:
         else:
             c.hunger = min(100.0, c.hunger + 45)
             e["meals_missed"] += 1
+    if c.activity == "study" and e["school"]:
+        c.education = min(100.0, c.education + 0.005)
     if c.activity != "work" or not c.job:
         return
     level = c.skills.get(c.job, 0.0)
     out = 1 + level / 100
     c.skills[c.job] = min(100.0, level + 0.02 * (0.5 + c.traits["intelligence"]))
-    wage = min(e["treasury"], 2.0)
+    wage = min(e["treasury"], 2.5 if c.id in e["owners"] else 2.0)
     e["treasury"] -= wage
     c.money += wage
     if c.job == "farmer":
@@ -61,7 +63,7 @@ def daily(e: dict, people: list, day: int) -> None:
             c.money, c.job = 0.0, None
     alive = [c for c in people if c.death_day is None]
     for c in alive:
-        tax = c.money * 0.05
+        tax = c.money * e.get("tax", 0.05)
         c.money -= tax
         e["treasury"] += tax
     workers = [c for c in alive if c.age(day) >= 18]

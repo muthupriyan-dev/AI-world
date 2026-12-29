@@ -85,6 +85,11 @@ def get_economy() -> dict:
     return world.economy()
 
 
+@app.get("/community")
+def get_community() -> dict:
+    return world.community()
+
+
 @app.post("/control")
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
     founder(x_admin_token)

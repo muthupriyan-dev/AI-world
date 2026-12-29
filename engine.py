@@ -11,6 +11,7 @@ import economy
 import family
 import memory
 import relationships
+import society
 from models import TRAITS, Citizen, tick
 
 SCHEMA = """
@@ -35,7 +36,7 @@ class World:
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA).split(";"):
+            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA + ";" + society.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
             have = {r["name"] for r in db.execute("PRAGMA table_info(citizens)")}
@@ -94,6 +95,9 @@ class World:
                 return 0
             people = self._citizens(db)
             eco = dict(db.execute("SELECT * FROM economy").fetchone())
+            soc = db.execute("SELECT tax, school FROM society").fetchone()
+            eco |= {"tax": soc["tax"], "school": soc["school"],
+                    "owners": {r[0] for r in db.execute("SELECT owner FROM businesses")}}
             for hour in range(start, end):
                 day = hour // 24
                 alive = [c for c in people if c.death_day is None]
@@ -102,6 +106,7 @@ class World:
                     economy.after_tick(eco, c, alive, len(alive))
                 self._socialize(db, [c for c in alive if c.age(day) >= 3], hour, w["seed"])
                 if hour % 24 == 23:
+                    society.daily(db, eco, people, hour)
                     economy.daily(eco, people, day)
                     db.execute("UPDATE economy SET food=?, houses=?", (eco["food"], eco["houses"]))
                     family.daily(db, people, hour, w["seed"], self.mortality)
@@ -178,6 +183,14 @@ class World:
                     "housing_capacity": e["houses"] * economy.PER_HOUSE,
                     "citizen_money": sum(c.money for c in alive),
                     "jobs": {j: jobs.count(j) for j in set(jobs)}}
+
+    def community(self) -> dict:
+        with self._db() as db:
+            people = self._citizens(db)
+            bonds = db.execute("SELECT * FROM relationships").fetchall()
+            return dict(db.execute("SELECT * FROM society").fetchone()) | {
+                "businesses": [dict(r) for r in db.execute("SELECT * FROM businesses")],
+                "friend_groups": society.friend_groups(people, bonds)}
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:

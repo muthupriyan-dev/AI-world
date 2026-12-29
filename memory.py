@@ -1,6 +1,8 @@
 """Citizen memory and rule-based conversations (no LLM needed)."""
 import random
 
+import relationships
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories(
  id INTEGER PRIMARY KEY, citizen_id INTEGER REFERENCES citizens(id),
@@ -23,6 +25,7 @@ def converse(db, a, b, hour: int, rng: random.Random) -> None:
     topic_key = rng.choices(list(TOPICS), [a.traits[k] + b.traits[k] for k in TOPICS])[0]
     topic = TOPICS[topic_key]
     warmth = (a.traits["kindness"] + b.traits["kindness"] + b.traits["patience"]) / 3
+    moods = []
     for me, other in ((a, b), (b, a)):
         last = db.execute("SELECT mood FROM memories WHERE citizen_id=? AND about_id=? "
                           "AND topic=? ORDER BY hour DESC, id DESC LIMIT 1",
@@ -31,11 +34,14 @@ def converse(db, a, b, hour: int, rng: random.Random) -> None:
         mood = 1 if rng.random() < warmth + bias else -1
         first = db.execute("SELECT 1 FROM memories WHERE citizen_id=? AND about_id=?",
                            (me.id, other.id)).fetchone() is None
+        moods.append(mood)
         verb = "enjoyed" if mood > 0 else "disagreed while"
         again = " again" if last else ""
         remember(db, me.id, other.id, hour, "long" if first else "short", topic, mood,
                  3 if first else 1, f"I {verb} talking with {other.name} about {topic}{again}.")
         me.happiness = max(0.0, min(100.0, me.happiness + 2 * mood))
+
+    relationships.after_talk(db, a, b, sum(moods) >= 0, hour)
 
 
 def consolidate(db, cid: int, hour: int) -> None:

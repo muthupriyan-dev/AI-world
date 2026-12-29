@@ -1,4 +1,4 @@
-# GENESIS: Phases 1-2
+# GENESIS: Phases 1-3
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -28,4 +28,6 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
 - Food is unlimited; no relationships or death yet.
 - Phase 2: personal wake/bed routines, template conversations, short-term memory (3 days) summarised
   into long-term (max 200 per citizen). `GET /citizens/{id}/memories`. LLM provider not added yet.
-- Next: 3 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Phase 3: affection and trust grow from talks; partner then marriage (90+ days later) need both
+  to agree; adults only, not parent/child/sibling. `GET /relationships`, `GET /events`. No breakups yet.
+- Next: 4 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

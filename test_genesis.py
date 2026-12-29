@@ -56,6 +56,29 @@ class GenesisTest(unittest.TestCase):
         self.run_all(other, WEEK // 4)
         self.assertEqual(other.memories(1, 10000), got)
 
+    def test_marriage_needs_both_and_adults(self):
+        import relationships as rel
+        for answers, expected in (((True, False), None), ((True, True), "partner")):
+            w = World(self.path + str(answers), now=0)
+            with w._db() as db:
+                rel.get(db, 1, 2)
+                db.execute("UPDATE relationships SET affection=90, trust=90, talks=50")
+                it = iter(answers)
+                real, rel.willing = rel.willing, lambda *a: next(it)
+                try:
+                    rel.daily(db, w._citizens(db), 23, 42)
+                finally:
+                    rel.willing = real
+            self.assertEqual(w.relationships()[0]["bond"], expected)
+        w = World(self.path, now=0)
+        with w._db() as db:
+            rel.get(db, 1, 2)
+            db.execute("UPDATE relationships SET affection=90, trust=90")
+            db.execute("UPDATE citizens SET birth_day=-10*365")
+            for hour in range(23, 2400, 24):
+                rel.daily(db, w._citizens(db), hour, 42)
+        self.assertIsNone(w.relationships()[0]["bond"])
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

@@ -8,6 +8,7 @@ from dataclasses import asdict, fields
 
 import clock
 import memory
+import relationships
 from models import TRAITS, Citizen, tick
 
 SCHEMA = """
@@ -31,7 +32,7 @@ class World:
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in (SCHEMA + memory.SCHEMA).split(";"):
+            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
             if db.execute("SELECT 1 FROM world").fetchone():
@@ -88,6 +89,7 @@ class World:
                     tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"))
                 self._socialize(db, people, hour, w["seed"])
                 if hour % 24 == 23:
+                    relationships.daily(db, people, hour, w["seed"])
                     for c in people:
                         memory.consolidate(db, c.id, hour)
             for c in people:
@@ -113,6 +115,16 @@ class World:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM memories WHERE citizen_id=? ORDER BY hour DESC, id DESC LIMIT ?",
                 (cid, limit))]
+
+    def relationships(self) -> list[dict]:
+        with self._db() as db:
+            return [dict(r) | {"stage": relationships.stage(r)} for r in
+                    db.execute("SELECT * FROM relationships ORDER BY a_id, b_id")]
+
+    def events(self, limit: int = 100) -> list[dict]:
+        with self._db() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))]
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:

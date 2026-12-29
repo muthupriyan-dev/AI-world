@@ -48,6 +48,16 @@ def get_memories(cid: int) -> list[dict]:
     return world.memories(cid)
 
 
+@app.get("/relationships")
+def get_relationships() -> list[dict]:
+    return world.relationships()
+
+
+@app.get("/events")
+def get_events() -> list[dict]:
+    return world.events()
+
+
 @app.post("/control")
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
     token = os.getenv("GENESIS_ADMIN_TOKEN", "")

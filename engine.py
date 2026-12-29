@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, fields
 
 import clock
+import economy
 import family
 import memory
 import relationships
@@ -34,11 +35,12 @@ class World:
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA).split(";"):
+            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
             have = {r["name"] for r in db.execute("PRAGMA table_info(citizens)")}
-            for col, kind in (("education", "REAL DEFAULT 0"), ("death_day", "INTEGER")):
+            for col, kind in (("education", "REAL DEFAULT 0"), ("death_day", "INTEGER"),
+                              ("job", "TEXT"), ("skills", "TEXT"), ("money", "REAL DEFAULT 0")):
                 if col not in have:  # upgrade an older world without losing it
                     db.execute(f"ALTER TABLE citizens ADD COLUMN {col} {kind}")
             if db.execute("SELECT 1 FROM world").fetchone():
@@ -69,13 +71,14 @@ class World:
             db.close()
 
     def _save(self, db, c: Citizen) -> None:
-        row = asdict(c) | {"traits": json.dumps(c.traits)}
+        row = asdict(c) | {"traits": json.dumps(c.traits), "skills": json.dumps(c.skills)}
         updates = ",".join(f"{k}=excluded.{k}" for k in COLS[1:])
         db.execute(f"INSERT INTO citizens({','.join(COLS)}) VALUES({','.join('?' * len(COLS))}) "
                    f"ON CONFLICT(id) DO UPDATE SET {updates}", [row[k] for k in COLS])
 
     def _citizens(self, db) -> list[Citizen]:
-        return [Citizen(**(dict(r) | {"traits": json.loads(r["traits"])}))
+        return [Citizen(**(dict(r) | {"traits": json.loads(r["traits"]),
+                                       "skills": json.loads(r["skills"] or "{}")}))
                 for r in db.execute("SELECT * FROM citizens ORDER BY id")]
 
     def advance(self, now: float | None = None, max_hours: int = 2000) -> int:
@@ -90,19 +93,25 @@ class World:
             if end <= start:
                 return 0
             people = self._citizens(db)
+            eco = dict(db.execute("SELECT * FROM economy").fetchone())
             for hour in range(start, end):
                 day = hour // 24
                 alive = [c for c in people if c.death_day is None]
                 for c in alive:
                     tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"), c.age(day))
+                    economy.after_tick(eco, c, alive, len(alive))
                 self._socialize(db, [c for c in alive if c.age(day) >= 3], hour, w["seed"])
                 if hour % 24 == 23:
+                    economy.daily(eco, people, day)
+                    db.execute("UPDATE economy SET food=?, houses=?", (eco["food"], eco["houses"]))
                     family.daily(db, people, hour, w["seed"], self.mortality)
                     relationships.daily(db, people, hour, w["seed"])
                     for c in people:
                         memory.consolidate(db, c.id, hour)
             for c in people:
                 self._save(db, c)
+            db.execute("UPDATE economy SET food=:food, wood=:wood, houses=:houses, "
+                       "treasury=:treasury, knowledge=:knowledge, meals_missed=:meals_missed", eco)
             db.execute("UPDATE world SET processed_hour=?", (end,))
             return end - start
 
@@ -159,6 +168,16 @@ class World:
                  "partners": [{"id": r["a_id"] + r["b_id"] - c.id, "bond": r["bond"]}
                               for r in bonds if c.id in (r["a_id"], r["b_id"])]}
                 for c in people]
+
+    def economy(self) -> dict:
+        with self._db() as db:
+            e = dict(db.execute("SELECT * FROM economy").fetchone())
+            alive = [c for c in self._citizens(db) if c.death_day is None]
+        jobs = [c.job for c in alive if c.job]
+        return e | {"food_price": economy.price(e, len(alive)),
+                    "housing_capacity": e["houses"] * economy.PER_HOUSE,
+                    "citizen_money": sum(c.money for c in alive),
+                    "jobs": {j: jobs.count(j) for j in set(jobs)}}
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:

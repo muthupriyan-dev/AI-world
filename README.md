@@ -1,4 +1,4 @@
-# GENESIS: Phases 1-4
+# GENESIS: Phases 1-5
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -25,7 +25,6 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
 ## Limits and plan
 - SQLite needs a persistent disk. On ephemeral hosting the world is lost on redeploy/restart.
 - SQLAlchemy/PostgreSQL not yet used.
-- Food is unlimited; no relationships or death yet.
 - Phase 2: personal wake/bed routines, template conversations, short-term memory (3 days) summarised
   into long-term (max 200 per citizen). `GET /citizens/{id}/memories`. LLM provider not added yet.
 - Phase 3: affection and trust grow from talks; partner then marriage (90+ days later) need both
@@ -34,4 +33,7 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
   life stages, study, old-age death (`World(mortality=False)` turns it off). `GET /family`.
 - All children of the founders are siblings, so generation 3 needs unrelated newcomers:
   `POST /citizens` `{"name": "Selvi", "gender": "female"}` with the founder token.
-- Relatives up to first cousins and grandparents can never pair. Next: 5 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Relatives up to first cousins and grandparents can never pair. 
+- Phase 5: jobs by need then talent, skill growth, food and housing limit births, wages from a
+  fixed treasury, food price follows supply. `GET /economy`. No citizen-to-citizen trade yet.
+- Next: 6 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

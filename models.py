@@ -1,6 +1,6 @@
 """Citizen model and the rule/utility brain (no LLM needed)."""
 import random
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 TRAITS = ("extroversion", "curiosity", "creativity", "patience",
           "confidence", "kindness", "ambition", "intelligence")
@@ -24,6 +24,9 @@ class Citizen:
     activity: str = "idle"
     education: float = 0.0
     death_day: int | None = None
+    job: str | None = None
+    skills: dict[str, float] = field(default_factory=dict)
+    money: float = 0.0
 
     def age(self, day: int) -> int:
         end = day if self.death_day is None else self.death_day

@@ -1,6 +1,7 @@
 """Pregnancy, birth, inheritance, death."""
 import random
 
+from economy import PER_HOUSE
 from models import TRAITS, Citizen
 
 SCHEMA = """
@@ -57,6 +58,8 @@ def daily(db, people: list[Citizen], hour: int, seed: int, mortality: bool) -> N
             log("death", f"{c.name} died at age {age}")
 
     living = sum(c.death_day is None for c in people)
+    eco = db.execute("SELECT food, houses FROM economy").fetchone()
+    limit = min(CAPACITY, eco["houses"] * PER_HOUSE)
     for r in db.execute("SELECT * FROM relationships WHERE bond='married' ORDER BY a_id").fetchall():
         pair = [by_id[r["a_id"]], by_id[r["b_id"]]]
         mum = next((c for c in pair if c.gender == "female"), None)
@@ -65,7 +68,7 @@ def daily(db, people: list[Citizen], hour: int, seed: int, mortality: bool) -> N
             continue
         expecting = db.execute("SELECT COUNT(*) FROM pregnancies").fetchone()[0]
         kids = [c for c in people if c.parent_a == mum.id]
-        if (living + expecting >= CAPACITY or len(kids) >= MAX_CHILDREN
+        if (living + expecting >= limit or eco["food"] < 10 * living or len(kids) >= MAX_CHILDREN
                 or any(day - k.birth_day < 365 for k in kids)
                 or db.execute("SELECT 1 FROM pregnancies WHERE mother=?", (mum.id,)).fetchone()):
             continue

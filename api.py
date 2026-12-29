@@ -80,6 +80,11 @@ def get_family() -> list[dict]:
     return world.family_tree()
 
 
+@app.get("/economy")
+def get_economy() -> dict:
+    return world.economy()
+
+
 @app.post("/control")
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
     founder(x_admin_token)

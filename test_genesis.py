@@ -101,6 +101,15 @@ class GenesisTest(unittest.TestCase):
             self.assertTrue(related(people[x], people[y], people), (x, y))
         self.assertFalse(related(people[6], people[8], people))
 
+    def test_economy_holds(self):
+        w = World(self.path, now=0, mortality=False)
+        self.run_all(w, 5 * WEEK)
+        e, s = w.economy(), w.state()
+        self.assertAlmostEqual(e["treasury"] + e["citizen_money"], 1000, places=4)
+        self.assertGreaterEqual(e["food"], 0)
+        self.assertTrue(all(c["health"] > 50 for c in s["citizens"]))
+        self.assertTrue(all(c["job"] is None for c in s["citizens"] if c["age"] < 18))
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

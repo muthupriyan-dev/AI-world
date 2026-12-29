@@ -46,6 +46,16 @@ class GenesisTest(unittest.TestCase):
         self.run_all(c, 7200)
         self.assertEqual(b.state(), c.state())
 
+    def test_memories_persist_and_stay_bounded(self):
+        self.run_all(World(self.path, now=0), WEEK // 4)
+        got = World(self.path, now=WEEK // 4).memories(1, 10000)
+        self.assertTrue(got)
+        self.assertIn("Nila", got[0]["text"])
+        self.assertLessEqual(len(got), 200 + 4 * 24)
+        other = World(self.path + "2", now=0)
+        self.run_all(other, WEEK // 4)
+        self.assertEqual(other.memories(1, 10000), got)
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

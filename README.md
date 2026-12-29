@@ -1,4 +1,4 @@
-# GENESIS: Phase 1 (Foundation)
+# GENESIS: Phases 1-2
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -25,5 +25,7 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
 ## Limits and plan
 - SQLite needs a persistent disk. On ephemeral hosting the world is lost on redeploy/restart.
 - SQLAlchemy/PostgreSQL not yet used.
-- Food is unlimited; no memory, relationships or death yet.
-- Next: 2 intelligence/memory, 3 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Food is unlimited; no relationships or death yet.
+- Phase 2: personal wake/bed routines, template conversations, short-term memory (3 days) summarised
+  into long-term (max 200 per citizen). `GET /citizens/{id}/memories`. LLM provider not added yet.
+- Next: 3 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

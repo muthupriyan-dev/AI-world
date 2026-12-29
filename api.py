@@ -43,6 +43,11 @@ def get_world() -> dict:
     return world.state()
 
 
+@app.get("/citizens/{cid}/memories")
+def get_memories(cid: int) -> list[dict]:
+    return world.memories(cid)
+
+
 @app.post("/control")
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
     token = os.getenv("GENESIS_ADMIN_TOKEN", "")

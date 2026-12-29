@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, fields
 
 import clock
+import memory
 from models import TRAITS, Citizen, tick
 
 SCHEMA = """
@@ -30,7 +31,7 @@ class World:
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in SCHEMA.split(";"):
+            for statement in (SCHEMA + memory.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
             if db.execute("SELECT 1 FROM world").fetchone():
@@ -83,13 +84,35 @@ class World:
                 return 0
             people = self._citizens(db)
             for hour in range(start, end):
-                night = clock.calendar(hour)["is_night"]
                 for c in people:
-                    tick(c, night, random.Random(f"{w['seed']}:{hour}:{c.id}"))
+                    tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"))
+                self._socialize(db, people, hour, w["seed"])
+                if hour % 24 == 23:
+                    for c in people:
+                        memory.consolidate(db, c.id, hour)
             for c in people:
                 self._save(db, c)
             db.execute("UPDATE world SET processed_hour=?", (end,))
             return end - start
+
+    def _socialize(self, db, people, hour: int, seed: int) -> None:
+        rng = random.Random(f"{seed}:{hour}:talk")
+        busy: set[int] = set()
+        for a in people:
+            if a.activity != "socialize" or a.id in busy:
+                continue
+            free = [b for b in people
+                    if b.id != a.id and b.id not in busy and b.activity != "sleep"]
+            if free:
+                b = rng.choice(free)
+                memory.converse(db, a, b, hour, rng)
+                busy |= {a.id, b.id}
+
+    def memories(self, cid: int, limit: int = 50) -> list[dict]:
+        with self._db() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT * FROM memories WHERE citizen_id=? ORDER BY hour DESC, id DESC LIMIT ?",
+                (cid, limit))]
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:

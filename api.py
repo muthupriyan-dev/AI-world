@@ -3,10 +3,12 @@ import asyncio
 import logging
 import os
 import secrets
+import tempfile
+import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 from engine import World
@@ -14,10 +16,21 @@ from engine import World
 world = World(os.getenv("GENESIS_DB", "genesis.db"))
 
 
+def autosave() -> None:
+    """One snapshot per real day, keeping the last 7."""
+    os.makedirs("snapshots", exist_ok=True)
+    target = os.path.join("snapshots", time.strftime("%Y-%m-%d.db"))
+    if not os.path.exists(target):
+        world.save(target)
+        for old in sorted(os.listdir("snapshots"))[:-7]:
+            os.remove(os.path.join("snapshots", old))
+
+
 async def loop() -> None:
     while True:
         try:
             done = await asyncio.to_thread(world.advance)
+            await asyncio.to_thread(autosave)
         except Exception:
             logging.exception("tick failed")
             done = 0
@@ -42,6 +55,33 @@ class Control(BaseModel):
 @app.get("/")
 def home() -> FileResponse:
     return FileResponse(os.path.join(os.path.dirname(__file__), "index.html"))
+
+
+@app.get("/dashboard")
+def dashboard() -> FileResponse:
+    return FileResponse(os.path.join(os.path.dirname(__file__), "dashboard.html"))
+
+
+@app.get("/save")
+def save_world(x_admin_token: str = Header("")) -> Response:
+    founder(x_admin_token)
+    with tempfile.TemporaryDirectory() as folder:
+        with open(world.save(os.path.join(folder, "s.db")), "rb") as f:
+            return Response(f.read(), media_type="application/octet-stream")
+
+
+@app.post("/load")
+async def load_world(request: Request, x_admin_token: str = Header("")) -> dict:
+    founder(x_admin_token)
+    with tempfile.TemporaryDirectory() as folder:
+        path = os.path.join(folder, "upload.db")
+        with open(path, "wb") as f:
+            f.write(await request.body())
+        try:
+            world.load(path)
+        except ValueError as error:
+            raise HTTPException(400, str(error))
+    return {"loaded": True}
 
 
 @app.get("/world")

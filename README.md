@@ -1,4 +1,4 @@
-# GENESIS: Phases 1-7
+# GENESIS: Phases 1-8
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -40,4 +40,5 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
   tax vote, Founding Day, friend groups. `GET /community`.
 - Phase 7: `index.html` (plain Three.js, served at `/`): drag to rotate, pinch to zoom, tap a citizen.
   Plain HTML instead of React + TypeScript, so there is no build step.
-- Next: 8 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Phase 8: `/dashboard` (overview, citizens, family, economy, history, controls), save/load,
+  daily snapshots in `snapshots/`. Tuned job choice. relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

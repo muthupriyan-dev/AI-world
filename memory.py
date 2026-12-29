@@ -7,7 +7,8 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories(
  id INTEGER PRIMARY KEY, citizen_id INTEGER REFERENCES citizens(id),
  about_id INTEGER REFERENCES citizens(id), hour INTEGER, kind TEXT,
- topic TEXT, mood INTEGER, importance INTEGER, text TEXT)
+ topic TEXT, mood INTEGER, importance INTEGER, text TEXT);
+CREATE INDEX IF NOT EXISTS memories_by_pair ON memories(citizen_id, about_id, topic, hour)
 """
 TOPICS = {"curiosity": "the land around them", "creativity": "new ideas",
           "ambition": "future plans", "kindness": "each other's wellbeing"}

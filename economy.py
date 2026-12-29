@@ -39,7 +39,7 @@ def after_tick(e: dict, c, people: list, pop: int) -> None:
     e["treasury"] -= wage
     c.money += wage
     if c.job == "farmer":
-        e["food"] = min(2000.0, e["food"] + 1.5 * out * (1 + e["knowledge"] / 1000))
+        e["food"] = min(max(2000.0, 60.0 * pop), e["food"] + 2.5 * out * (1 + e["knowledge"] / 1000))
     elif c.job in ("builder", "craftsman"):
         e["wood"] += out * (1.0 if c.job == "builder" else 0.3)
         e["wood"] = min(500.0, e["wood"])
@@ -72,7 +72,7 @@ def daily(e: dict, people: list, day: int) -> None:
         e["houses"] += 1
     needs = []
     if e["food"] < 50 * len(alive):
-        needs += ["farmer"] * (1 + len(alive) // 6)
+        needs += ["farmer"] * (1 + len(alive) // 3)
     if len(alive) + 2 > e["houses"] * PER_HOUSE:
         needs.append("builder")
     free = list(workers)
@@ -82,6 +82,7 @@ def daily(e: dict, people: list, day: int) -> None:
             best.job = job
             free.remove(best)
     for c in free:
-        if c.job is None or c.job in needs or (c.job == "farmer" and e["food"] > 1000):
-            options = [j for j in JOBS if j != "farmer" or e["food"] <= 1000]
-            c.job = max(options, key=lambda j: c.traits[JOBS[j]] + c.skills.get(j, 0) / 100)
+        if c.job is None or c.job in needs or (c.job == "farmer" and e["food"] > 1000) or c.job == "builder":
+            options = [j for j in JOBS if j != "builder" and (j != "farmer" or e["food"] <= 1000)]
+            count = lambda j: sum(w.job == j for w in workers if w is not c)
+            c.job = max(options, key=lambda j: c.traits[JOBS[j]] + c.skills.get(j, 0) / 100 - 0.4 * count(j))

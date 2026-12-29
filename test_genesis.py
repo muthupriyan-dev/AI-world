@@ -121,6 +121,24 @@ class GenesisTest(unittest.TestCase):
         e = w.economy()
         self.assertAlmostEqual(e["treasury"] + e["citizen_money"], 1000, places=4)
 
+    def test_save_and_load(self):
+        w = World(self.path, now=0)
+        save = w.save(self.path + ".save")
+        w.add_newcomer("Selvi", "female")
+        w.load(save)
+        self.assertEqual(len(w.state()["citizens"]), 2)
+        with open(self.path + ".bad", "w") as f:
+            f.write("junk" * 100)
+        with self.assertRaises(ValueError):
+            w.load(self.path + ".bad")
+
+    def test_large_population_does_not_starve(self):
+        w = World(self.path, now=0)
+        for i in range(48):
+            w.add_newcomer(f"c{i}", ("female", "male")[i % 2])
+        self.run_all(w, WEEK // 4)
+        self.assertEqual(sum(c["death_day"] is None for c in w.state()["citizens"]), 50)
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

@@ -159,6 +159,7 @@ class World:
             rng = random.Random(f"newcomer:{cid}")
             traits = {k: round(rng.uniform(0.2, 0.9), 2) for k in TRAITS}
             self._save(db, Citizen(cid, name.strip(), gender, hour // 24 - 20 * 365, 1, traits))
+            db.execute("UPDATE economy SET food=food+60")  # newcomers bring supplies
             db.execute("INSERT INTO events(hour,kind,detail) VALUES(?,'arrival',?)",
                        (hour, f"{name.strip()} arrived"))
             return cid
@@ -191,6 +192,34 @@ class World:
             return dict(db.execute("SELECT * FROM society").fetchone()) | {
                 "businesses": [dict(r) for r in db.execute("SELECT * FROM businesses")],
                 "friend_groups": society.friend_groups(people, bonds)}
+
+    def save(self, target: str) -> str:
+        """Consistent copy of the whole world, even while it is running."""
+        src, dst = sqlite3.connect(self.path), sqlite3.connect(target)
+        try:
+            src.backup(dst)
+        finally:
+            src.close()
+            dst.close()
+        return target
+
+    def load(self, source: str) -> None:
+        src = sqlite3.connect(source)
+        try:
+            tables = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if not {"world", "citizens", "events"} <= tables:
+                raise ValueError("not a GENESIS save")
+            self.save(self.path + ".before-load")
+            dst = sqlite3.connect(self.path)
+            try:
+                src.backup(dst)
+            finally:
+                dst.close()
+        except sqlite3.DatabaseError:
+            raise ValueError("not a GENESIS save")
+        finally:
+            src.close()
+        World(self.path, mortality=self.mortality)  # upgrades older saves
 
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:

@@ -1,2 +1,4 @@
 genesis.db
 __pycache__/
+snapshots/
+*.before-load

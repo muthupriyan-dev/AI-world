@@ -341,6 +341,11 @@ window.GenesisCharacters = (function () {
     if (app.jobOutfit?.hat) buildHat(head, app.jobOutfit.hat);
     if (app.hasGlasses) buildGlasses(head);
 
+    // Persistent individual build (same citizen, same height and width every time)
+    const height = 0.93 + (hash((c.id || 1) + 101) % 15) / 100;
+    const width = 0.9 + (hash((c.id || 1) + 211) % 23) / 100;
+    body.scale.set(width, height, width);
+
     // Apply age-stage scaling
     const scaleByAge = c.age < 3 ? 0.46 : c.age < 13 ? 0.66 : c.age < 18 ? 0.84 : 1.0;
     root.scale.setScalar(scaleByAge);
@@ -377,6 +382,11 @@ window.GenesisCharacters = (function () {
     // Default mouth
     const isTalking = !walking && a === "socialize";
     p.mouth.visible = !isTalking;
+    // Face follows real mood: smile, or frown when unhappy
+    p.mouth.rotation.x = (p.data.happiness ?? 70) >= 45 ? Math.PI : 0;
+    // Clear any lying or sitting pose before choosing this frame's pose
+    p.body.rotation.x = 0;
+    p.body.position.z = 0;
     p.talkMouth.visible = isTalking;
     if (isTalking) {
       p.talkMouth.scale.y = 0.35 + Math.abs(Math.sin(ms / 110 + idOff)) * 0.75;
@@ -425,11 +435,22 @@ window.GenesisCharacters = (function () {
       p.head.rotation.x = 0.28;
       p.head.rotation.y = Math.sin(t * 0.8 + idOff) * 0.14;
     } else if (a === "sleep") {
-      p.torso.rotation.x = 0.25;
-      p.head.rotation.x = 0.32;
-      p.arms[0].rotation.x = -0.2;
-      p.arms[1].rotation.x = -0.2;
-      p.body.position.y = Math.sin(t * 1.2 + idOff) * 0.025;
+      // Lying on the back with eyes closed
+      p.body.rotation.x = -Math.PI / 2;
+      p.body.position.y = 0.35 + Math.sin(t * 1.2 + idOff) * 0.015;
+      p.body.position.z = 0.8;
+      p.torso.rotation.x = 0;
+      p.head.rotation.set(0, 0, 0);
+      p.arms.forEach(arm => arm.rotation.set(0, 0, 0));
+      p.eyelids.forEach(l => { l.scale.y = 1; });
+    } else if (a === "eat") {
+      // Sitting on the ground, hand going to mouth
+      p.body.position.y = -0.45;
+      p.legs.forEach(leg => { leg.rotation.x = -Math.PI / 2; });
+      p.torso.rotation.x = 0.08;
+      p.arms[0].rotation.x = -0.6;
+      p.arms[1].rotation.x = -1.4 + Math.sin(ms / 260 + idOff) * 0.35;
+      p.head.rotation.set(0.12, 0, 0);
     } else {
       // Relaxed idle look-around
       p.torso.rotation.x = 0;

@@ -9,10 +9,12 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, Response
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from engine import World
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 world = World(os.getenv("GENESIS_DB", "genesis.db"))
 
 
@@ -45,6 +47,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="GENESIS", lifespan=lifespan)
+os.makedirs(os.path.join(BASE_DIR, "static"), exist_ok=True)
+app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 
 
 class Control(BaseModel):

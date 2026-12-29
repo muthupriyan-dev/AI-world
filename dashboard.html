@@ -1,72 +1,144 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GENESIS Founder</title>
-<style>
-:root{color-scheme:light dark}body{font-family:sans-serif;margin:12px;line-height:1.5}
-button,input,select{font-size:15px;padding:8px;margin:3px 0}
-pre{white-space:pre-wrap;border:1px solid #8886;border-radius:8px;padding:10px;font-family:inherit}
-</style></head><body>
-<h2>Founder Dashboard</h2><a href="/">3D world</a>
-<h3>Overview</h3><pre id="overview">Loading…</pre>
-<h3>Controls</h3>
-<input id="token" type="password" placeholder="Founder token"><br>
-<button id="pause">Pause</button> <button id="resume">Resume</button>
-<select id="speed"><option value="">Speed</option><option>1</option><option>7</option><option>30</option><option>100</option></select><br>
-<input id="name" placeholder="Newcomer name" maxlength="40">
-<select id="gender"><option>female</option><option>male</option></select> <button id="add">Add</button><br>
-<button id="save">Save world</button> Load: <input id="load" type="file" accept=".db">
-<p id="msg"></p>
-<h3>Citizens</h3><pre id="citizens"></pre>
-<h3>Family</h3><pre id="family"></pre>
-<h3>Economy and community</h3><pre id="economy"></pre>
-<h3>History</h3><pre id="events"></pre>
-<script>
-const $ = id => document.getElementById(id);
-async function call(path, options = {}) {
-  options.headers = {...options.headers, "X-Admin-Token": $("token").value};
-  const r = await fetch(path, options);
-  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
-  return r;
-}
-const get = async p => (await call(p)).json();
-const post = (p, body) => call(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-async function act(fn) {
-  try { await fn(); $("msg").textContent = "Done"; await refresh(); }
-  catch (e) { $("msg").textContent = "Failed: " + e.message; }
-}
-async function refresh() {
-  const [w, e, s, fam, ev] = await Promise.all(["/world", "/economy", "/community", "/family", "/events"].map(get));
-  const byId = Object.fromEntries(w.citizens.map(c => [c.id, c]));
-  const name = id => byId[id] ? byId[id].name : "none";
-  const living = w.citizens.filter(c => c.stage !== "deceased");
-  $("overview").textContent = `Year ${w.time.year}, day ${w.time.day}, ${w.time.season}${w.paused ? " (paused)" : ""}, speed ${w.speed}x\n` +
-    `Living ${living.length} · Total ${w.citizens.length} · Born here ${w.citizens.filter(c => c.parent_a).length} · Deaths ${w.citizens.length - living.length}`;
-  $("citizens").textContent = w.citizens.map(c => `${c.name}: ${c.age}, ${c.stage}, ${c.job || "no job"}, health ${Math.round(c.health)}, happy ${Math.round(c.happiness)}\n  ` +
-    Object.entries(c.traits).map(([k, v]) => `${k} ${v}`).join(", ")).join("\n");
-  $("family").textContent = fam.map(f => `Gen ${f.generation} ${name(f.id)}` +
-    (f.parents.length ? ` · parents: ${f.parents.map(name).join(", ")}` : "") +
-    (f.partners.length ? ` · ${f.partners.map(p => `${p.bond}: ${name(p.id)}`).join(", ")}` : "") +
-    (f.children.length ? ` · children: ${f.children.map(name).join(", ")}` : "")).join("\n");
-  $("economy").textContent = `Food ${Math.round(e.food)} (price ${e.food_price})\nHouses ${e.houses} (capacity ${e.housing_capacity})\n` +
-    `Treasury ${Math.round(e.treasury)} · Citizens' money ${Math.round(e.citizen_money)}\n` +
-    `Jobs: ${Object.entries(e.jobs).map(([j, n]) => `${j} ${n}`).join(", ")}\n` +
-    `Leader: ${name(s.leader)} · Tax ${Math.round(s.tax * 100)}% · School ${s.school ? "yes" : "no"} · Businesses ${s.businesses.length}`;
-  $("events").textContent = ev.map(x => `Day ${Math.floor(x.hour / 24) + 1}: ${x.detail}`).join("\n");
-}
-$("pause").onclick = () => act(() => post("/control", {paused: true}));
-$("resume").onclick = () => act(() => post("/control", {paused: false}));
-$("speed").onchange = () => $("speed").value && act(() => post("/control", {speed: Number($("speed").value)}));
-$("add").onclick = () => act(() => post("/citizens", {name: $("name").value, gender: $("gender").value}));
-$("save").onclick = () => act(async () => {
-  const a = document.createElement("a"); a.href = URL.createObjectURL(await (await call("/save")).blob());
-  a.download = "genesis-save.db"; a.click();
-});
-$("load").onchange = () => {
-  const file = $("load").files[0];
-  if (file && confirm("Replace the current world with this save?")) act(() => call("/load", {method: "POST", body: file}));
-  $("load").value = "";
-};
-const loop = () => refresh().catch(() => $("overview").textContent = "Server unreachable").finally(() => setTimeout(loop, 10000));
-loop();
-</script></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#070e1a">
+  <meta name="description" content="GENESIS Founder Dashboard — Monitor population, economy, citizen profiles, conversation memories, family tree, community governance, and live activity.">
+  <title>GENESIS — Founder Dashboard</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23279964'/%3E%3Cpath d='M16 7c-5 0-8 4-8 9 0 3 2 6 5 7 1-4 4-7 7-8-2 2-4 5-4 8 4-1 7-4 7-9 0-4-3-7-7-7z' fill='%23052315'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Sidebar -->
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand">
+        <span class="brand-mark" data-icon="leaf" data-icon-size="20"></span>
+        <div class="brand-text">
+          <strong>GENESIS</strong>
+          <span>AI Civilization</span>
+        </div>
+      </div>
+      <nav id="sidebar-nav" class="nav-list" aria-label="Sections"></nav>
+      <div class="sidebar-footer">
+        <div id="sidebar-status" class="sim-status-card" aria-live="polite">
+          <div class="sim-status-row"><span class="status-dot offline"></span><span>Connecting…</span></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-menu-btn" data-open-drawer aria-label="Open menu" aria-expanded="false" aria-controls="nav-drawer">
+            <span data-icon="menu" data-icon-size="20"></span>
+          </button>
+          <span id="topbar-title" class="topbar-title">Overview</span>
+        </div>
+        <div class="topbar-right">
+          <div id="topbar-clock" class="topbar-clock" aria-live="polite">
+            <span class="status-dot offline"></span><span>Connecting…</span>
+          </div>
+        </div>
+      </header>
+
+      <main id="view-host" class="view-host">
+        <!-- Persistent 3D World View -->
+        <section id="world-persistent-view" class="world-wrapper hidden" aria-label="Interactive 3D civilization world">
+          <div id="world-canvas-wrap" style="position:relative;width:100%;height:100%">
+            <div id="world-labels-layer" class="world-labels-layer"></div>
+          </div>
+
+          <div class="world-hud-top">
+            <div id="world-hud-status" class="world-hud-pill">Connecting to simulation…</div>
+            <div class="world-hud-tools" role="toolbar" aria-label="World overlays">
+              <button type="button" class="hud-btn active" id="world-labels-btn" title="Toggle citizen name labels">
+                <span data-icon="tag" data-icon-size="15"></span><span class="hud-btn-label">Names</span>
+              </button>
+              <button type="button" class="hud-btn active" id="world-buildings-btn" title="Toggle building labels">
+                <span data-icon="building" data-icon-size="15"></span><span class="hud-btn-label">Places</span>
+              </button>
+              <button type="button" class="hud-btn active" id="world-activity-btn" title="Toggle activity indicators">
+                <span data-icon="activity" data-icon-size="15"></span><span class="hud-btn-label">Activity</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="world-hint" class="world-hint">Drag to orbit · Pinch / scroll to zoom · Tap a citizen</div>
+          <div id="world-citizen-panel" class="world-citizen-panel" hidden></div>
+
+          <div class="world-controls-bottom" aria-label="Camera controls">
+            <button type="button" class="hud-btn" id="world-zoom-in" aria-label="Zoom in"><span data-icon="plus" data-icon-size="18"></span></button>
+            <button type="button" class="hud-btn" id="world-zoom-out" aria-label="Zoom out"><span data-icon="minus" data-icon-size="18"></span></button>
+            <button type="button" class="hud-btn" id="world-reset-btn" aria-label="Reset camera" title="Reset camera"><span data-icon="reset" data-icon-size="17"></span></button>
+          </div>
+        </section>
+
+        <!-- Dynamic Content Views -->
+        <div id="content-view-root"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="Quick navigation">
+    <button type="button" class="bottom-nav-btn" data-nav="overview">
+      <span data-icon="overview" data-icon-size="20"></span><span>Overview</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="world">
+      <span data-icon="world" data-icon-size="20"></span><span>World</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="citizens">
+      <span data-icon="citizens" data-icon-size="20"></span><span>Citizens</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-nav="conversations">
+      <span data-icon="conversations" data-icon-size="20"></span><span>Chats</span>
+    </button>
+    <button type="button" class="bottom-nav-btn" data-open-drawer aria-expanded="false" aria-controls="nav-drawer">
+      <span data-icon="more" data-icon-size="20"></span><span>More</span>
+    </button>
+  </nav>
+
+  <!-- Swipeable Native Mobile Navigation Drawer -->
+  <dialog id="nav-drawer" class="nav-drawer" aria-label="Navigation menu">
+    <div class="drawer-scroller">
+      <nav class="drawer-sheet" aria-label="All sections">
+        <div class="drawer-header">
+          <div class="brand" style="padding:0">
+            <span class="brand-mark" data-icon="leaf" data-icon-size="18"></span>
+            <div class="brand-text">
+              <strong>GENESIS</strong>
+              <span>AI Civilization</span>
+            </div>
+          </div>
+          <button type="button" id="drawer-close" class="btn btn-icon btn-sm" aria-label="Close menu" autofocus>
+            <span data-icon="close" data-icon-size="18"></span>
+          </button>
+        </div>
+        <div id="drawer-nav" class="nav-list"></div>
+      </nav>
+    </div>
+  </dialog>
+
+  <!-- Citizen Profile Modal Dialog -->
+  <dialog id="profile-dialog" class="modal" closedby="any" aria-labelledby="profile-dialog-title"></dialog>
+
+  <!-- Confirm Modal Dialog -->
+  <dialog id="confirm-dialog" class="modal modal-sm" aria-labelledby="confirm-title"></dialog>
+
+  <!-- Toast Stack -->
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script>window.GENESIS_DEFAULT_VIEW = "overview";</script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/static/icons.js"></script>
+  <script src="/static/world3d.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

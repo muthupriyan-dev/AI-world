@@ -3,19 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#070e1a">
-  <meta name="description" content="GENESIS Founder Dashboard — Monitor population, economy, citizen profiles, conversation memories, family tree, community governance, and live activity.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="GENESIS Founder Dashboard — White-theme AI civilization dashboard with Tamil conversations, stylized 3D villagers, history charts, and detailed citizen profiles.">
   <title>GENESIS — Founder Dashboard</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23279964'/%3E%3Cpath d='M16 7c-5 0-8 4-8 9 0 3 2 6 5 7 1-4 4-7 7-8-2 2-4 5-4 8 4-1 7-4 7-9 0-4-3-7-7-7z' fill='%23052315'/%3E%3C/svg%3E">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2316a34a'/%3E%3Cpath d='M16 7c-5 0-8 4-8 9 0 3 2 6 5 7 1-4 4-7 7-8-2 2-4 5-4 8 4-1 7-4 7-9 0-4-3-7-7-7z' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
   <div class="app-shell">
-    <!-- Desktop Sidebar -->
     <aside class="sidebar" aria-label="Primary navigation">
       <div class="brand">
         <span class="brand-mark" data-icon="leaf" data-icon-size="20"></span>
@@ -32,7 +31,6 @@
       </div>
     </aside>
 
-    <!-- Main Column -->
     <div class="main-column">
       <header class="topbar">
         <div class="topbar-left">
@@ -49,7 +47,6 @@
       </header>
 
       <main id="view-host" class="view-host">
-        <!-- Persistent 3D World View -->
         <section id="world-persistent-view" class="world-wrapper hidden" aria-label="Interactive 3D civilization world">
           <div id="world-canvas-wrap" style="position:relative;width:100%;height:100%">
             <div id="world-labels-layer" class="world-labels-layer"></div>
@@ -57,7 +54,10 @@
 
           <div class="world-hud-top">
             <div id="world-hud-status" class="world-hud-pill">Connecting to simulation…</div>
-            <div class="world-hud-tools" role="toolbar" aria-label="World overlays">
+            <div class="world-hud-tools" role="toolbar" aria-label="World controls">
+              <button type="button" class="hud-btn" id="world-pan-btn" title="Toggle Pan / Orbit drag mode">
+                <span data-icon="move" data-icon-size="15"></span><span class="hud-btn-label">Pan</span>
+              </button>
               <button type="button" class="hud-btn active" id="world-labels-btn" title="Toggle citizen name labels">
                 <span data-icon="tag" data-icon-size="15"></span><span class="hud-btn-label">Names</span>
               </button>
@@ -70,7 +70,7 @@
             </div>
           </div>
 
-          <div id="world-hint" class="world-hint">Drag to orbit · Pinch / scroll to zoom · Tap a citizen</div>
+          <div id="world-hint" class="world-hint">Drag to orbit · Shift/Pan to move · Pinch to zoom · Tap citizen</div>
           <div id="world-citizen-panel" class="world-citizen-panel" hidden></div>
 
           <div class="world-controls-bottom" aria-label="Camera controls">
@@ -80,13 +80,11 @@
           </div>
         </section>
 
-        <!-- Dynamic Content Views -->
         <div id="content-view-root"></div>
       </main>
     </div>
   </div>
 
-  <!-- Mobile Bottom Navigation -->
   <nav class="bottom-nav" aria-label="Quick navigation">
     <button type="button" class="bottom-nav-btn" data-nav="overview">
       <span data-icon="overview" data-icon-size="20"></span><span>Overview</span>
@@ -98,14 +96,13 @@
       <span data-icon="citizens" data-icon-size="20"></span><span>Citizens</span>
     </button>
     <button type="button" class="bottom-nav-btn" data-nav="conversations">
-      <span data-icon="conversations" data-icon-size="20"></span><span>Chats</span>
+      <span data-icon="conversations" data-icon-size="20"></span><span>தமிழ்</span>
     </button>
     <button type="button" class="bottom-nav-btn" data-open-drawer aria-expanded="false" aria-controls="nav-drawer">
       <span data-icon="more" data-icon-size="20"></span><span>More</span>
     </button>
   </nav>
 
-  <!-- Swipeable Native Mobile Navigation Drawer -->
   <dialog id="nav-drawer" class="nav-drawer" aria-label="Navigation menu">
     <div class="drawer-scroller">
       <nav class="drawer-sheet" aria-label="All sections">
@@ -126,18 +123,14 @@
     </div>
   </dialog>
 
-  <!-- Citizen Profile Modal Dialog -->
   <dialog id="profile-dialog" class="modal" closedby="any" aria-labelledby="profile-dialog-title"></dialog>
-
-  <!-- Confirm Modal Dialog -->
   <dialog id="confirm-dialog" class="modal modal-sm" aria-labelledby="confirm-title"></dialog>
-
-  <!-- Toast Stack -->
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
   <script>window.GENESIS_DEFAULT_VIEW = "overview";</script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="/static/icons.js"></script>
+  <script src="/static/characters.js"></script>
   <script src="/static/world3d.js"></script>
   <script src="/static/app.js"></script>
 </body>

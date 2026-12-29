@@ -98,6 +98,28 @@ def get_memories(cid: int) -> list[dict]:
     return world.memories(cid)
 
 
+@app.get("/citizens/{cid}/employment")
+def get_employment(cid: int) -> list[dict]:
+    return world.employment_history(cid)
+
+
+@app.get("/conversations")
+def get_conversations(
+    citizen_id: int | None = None,
+    category: str | None = None,
+    mood: str | None = None,
+    q: str | None = None,
+    limit: int = 30,
+    offset: int = 0,
+) -> dict:
+    return world.conversations(citizen_id=citizen_id, category=category, mood=mood, q=q, limit=limit, offset=offset)
+
+
+@app.get("/history")
+def get_history(limit: int = 120) -> list[dict]:
+    return world.history(limit=limit)
+
+
 @app.get("/relationships")
 def get_relationships() -> list[dict]:
     return world.relationships()

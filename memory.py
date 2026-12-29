@@ -2,6 +2,7 @@
 import random
 
 import relationships
+import tamil_chat
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS memories(
@@ -22,7 +23,7 @@ def remember(db, cid, about, hour, kind, topic, mood, importance, text):
                (cid, about, hour, kind, topic, mood, importance, text))
 
 
-def converse(db, a, b, hour: int, rng: random.Random) -> None:
+def converse(db, a, b, hour: int, rng: random.Random, eco: dict | None = None) -> None:
     topic_key = rng.choices(list(TOPICS), [a.traits[k] + b.traits[k] for k in TOPICS])[0]
     topic = TOPICS[topic_key]
     warmth = (a.traits["kindness"] + b.traits["kindness"] + b.traits["patience"]) / 3
@@ -43,6 +44,15 @@ def converse(db, a, b, hour: int, rng: random.Random) -> None:
         me.happiness = max(0.0, min(100.0, me.happiness + 2 * mood))
 
     relationships.after_talk(db, a, b, sum(moods) >= 0, hour)
+
+    # Record natural multi-turn Tamil transcript using an isolated deterministic RNG
+    # so existing memory RNG consumption remains completely unchanged.
+    p_a, p_b = sorted((a.id, b.id))
+    rel_row = db.execute("SELECT * FROM relationships WHERE a_id=? AND b_id=?", (p_a, p_b)).fetchone()
+    rel = (dict(rel_row) | {"stage": relationships.stage(rel_row)}) if rel_row else None
+    talk_mood = 1 if sum(moods) >= 0 else -1
+    ta_rng = random.Random(f"ta:{hour}:{a.id}:{b.id}:{topic_key}")
+    tamil_chat.record_conversation(db, a, b, hour, topic_key, topic, talk_mood, rel, eco, ta_rng)
 
 
 def consolidate(db, cid: int, hour: int) -> None:

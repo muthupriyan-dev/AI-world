@@ -12,6 +12,7 @@ import family
 import memory
 import relationships
 import society
+import tamil_chat
 from models import TRAITS, Citizen, tick
 
 SCHEMA = """
@@ -25,6 +26,13 @@ CREATE TABLE IF NOT EXISTS citizens(
  social REAL, health REAL, happiness REAL, activity TEXT);
 CREATE TABLE IF NOT EXISTS events(
  id INTEGER PRIMARY KEY, hour INTEGER, kind TEXT, detail TEXT);
+CREATE TABLE IF NOT EXISTS history(
+ day INTEGER PRIMARY KEY, population INTEGER, living INTEGER, births INTEGER,
+ deaths INTEGER, food REAL, wood REAL, houses INTEGER, treasury REAL,
+ citizen_money REAL, knowledge REAL, food_price REAL);
+CREATE TABLE IF NOT EXISTS employment_history(
+ id INTEGER PRIMARY KEY, citizen_id INTEGER REFERENCES citizens(id),
+ job TEXT, start_day INTEGER, end_day INTEGER);
 """
 COLS = [f.name for f in fields(Citizen)]
 
@@ -36,7 +44,7 @@ class World:
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA + ";" + society.SCHEMA).split(";"):
+            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA + ";" + economy.SCHEMA + ";" + society.SCHEMA + ";" + tamil_chat.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
             have = {r["name"] for r in db.execute("PRAGMA table_info(citizens)")}
@@ -104,15 +112,33 @@ class World:
                 for c in alive:
                     tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"), c.age(day))
                     economy.after_tick(eco, c, alive, len(alive))
-                self._socialize(db, [c for c in alive if c.age(day) >= 3], hour, w["seed"])
+                self._socialize(db, [c for c in alive if c.age(day) >= 3], hour, w["seed"], eco | {"pop": len(alive)})
                 if hour % 24 == 23:
+                    prev_jobs = {c.id: c.job for c in people}
                     society.daily(db, eco, people, hour)
                     economy.daily(eco, people, day)
+                    for c in people:
+                        if c.job != prev_jobs.get(c.id):
+                            db.execute("UPDATE employment_history SET end_day=? WHERE citizen_id=? AND end_day IS NULL", (day, c.id))
+                            if c.job:
+                                db.execute("INSERT INTO employment_history(citizen_id,job,start_day,end_day) VALUES(?,?,?,NULL)", (c.id, c.job, day))
                     db.execute("UPDATE economy SET food=?, houses=?", (eco["food"], eco["houses"]))
                     family.daily(db, people, hour, w["seed"], self.mortality)
                     relationships.daily(db, people, hour, w["seed"])
                     for c in people:
                         memory.consolidate(db, c.id, hour)
+                    # Record daily history snapshot for real population/resource graphs
+                    living_now = [c for c in people if c.death_day is None]
+                    births_now = sum(1 for c in people if c.parent_a is not None)
+                    deaths_now = len(people) - len(living_now)
+                    c_money = sum(c.money for c in living_now)
+                    db.execute(
+                        "INSERT OR REPLACE INTO history VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                        (day, len(people), len(living_now), births_now, deaths_now,
+                         round(eco["food"], 2), round(eco["wood"], 2), eco["houses"],
+                         round(eco["treasury"], 2), round(c_money, 2),
+                         round(eco["knowledge"], 2), economy.price(eco, len(living_now)))
+                    )
             for c in people:
                 self._save(db, c)
             db.execute("UPDATE economy SET food=:food, wood=:wood, houses=:houses, "
@@ -120,7 +146,7 @@ class World:
             db.execute("UPDATE world SET processed_hour=?", (end,))
             return end - start
 
-    def _socialize(self, db, people, hour: int, seed: int) -> None:
+    def _socialize(self, db, people, hour: int, seed: int, eco: dict | None = None) -> None:
         rng = random.Random(f"{seed}:{hour}:talk")
         busy: set[int] = set()
         for a in people:
@@ -130,7 +156,7 @@ class World:
                     if b.id != a.id and b.id not in busy and b.activity != "sleep"]
             if free:
                 b = rng.choice(free)
-                memory.converse(db, a, b, hour, rng)
+                memory.converse(db, a, b, hour, rng, eco)
                 busy |= {a.id, b.id}
 
     def memories(self, cid: int, limit: int = 50) -> list[dict]:
@@ -138,6 +164,76 @@ class World:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM memories WHERE citizen_id=? ORDER BY hour DESC, id DESC LIMIT ?",
                 (cid, limit))]
+
+    def conversations(self, citizen_id: int | None = None, category: str | None = None,
+                      mood: str | None = None, q: str | None = None,
+                      limit: int = 30, offset: int = 0) -> dict:
+        with self._db() as db:
+            names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM citizens")}
+            clauses, params = [], []
+            if citizen_id is not None:
+                clauses.append("(participant_a=? OR participant_b=?)")
+                params += [citizen_id, citizen_id]
+            if category and category not in ("all", "recent"):
+                if category == "disagreements":
+                    clauses.append("(category='disagreement' OR mood<0)")
+                else:
+                    clauses.append("category=?")
+                    params.append(category)
+            if mood == "positive":
+                clauses.append("mood>0")
+            elif mood == "tense":
+                clauses.append("mood<0")
+            if q and q.strip():
+                like = f"%{q.strip()}%"
+                clauses.append("(summary LIKE ? OR topic LIKE ? OR id IN "
+                               "(SELECT conversation_id FROM conversation_messages WHERE text LIKE ?))")
+                params += [like, like, like]
+            where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
+            total = db.execute(f"SELECT COUNT(*) FROM conversations {where}", params).fetchone()[0]
+            rows = db.execute(
+                f"SELECT * FROM conversations {where} ORDER BY hour DESC, id DESC LIMIT ? OFFSET ?",
+                params + [max(1, min(limit, 100)), max(0, offset)]
+            ).fetchall()
+            items = []
+            for r in rows:
+                msgs = [dict(m) | {
+                    "speaker_name": names.get(m["speaker_id"], f"#{m['speaker_id']}"),
+                    "speaker_name_ta": tamil_chat.ta_name(names.get(m["speaker_id"], "")),
+                } for m in db.execute(
+                    "SELECT * FROM conversation_messages WHERE conversation_id=? ORDER BY turn_order",
+                    (r["id"],)
+                ).fetchall()]
+                items.append(dict(r) | {
+                    "participant_a_name": names.get(r["participant_a"], f"#{r['participant_a']}"),
+                    "participant_b_name": names.get(r["participant_b"], f"#{r['participant_b']}"),
+                    "participant_a_ta": tamil_chat.ta_name(names.get(r["participant_a"], "")),
+                    "participant_b_ta": tamil_chat.ta_name(names.get(r["participant_b"], "")),
+                    "topic_ta": tamil_chat.TOPIC_TA.get(r["topic"], r["topic"]),
+                    "context": json.loads(r["context_json"] or "{}"),
+                    "messages": msgs,
+                })
+            # Real stored category counts for filter chips
+            counts = {
+                "all": db.execute("SELECT COUNT(*) FROM conversations").fetchone()[0],
+                "friends": db.execute("SELECT COUNT(*) FROM conversations WHERE category='friends'").fetchone()[0],
+                "family": db.execute("SELECT COUNT(*) FROM conversations WHERE category='family'").fetchone()[0],
+                "work": db.execute("SELECT COUNT(*) FROM conversations WHERE category='work'").fetchone()[0],
+                "disagreements": db.execute("SELECT COUNT(*) FROM conversations WHERE category='disagreement' OR mood<0").fetchone()[0],
+            }
+            cur_hour = db.execute("SELECT processed_hour FROM world").fetchone()[0]
+            counts["recent"] = db.execute("SELECT COUNT(*) FROM conversations WHERE hour>=?", (max(0, cur_hour - 72),)).fetchone()[0]
+            return {"items": items, "total": total, "counts": counts}
+
+    def history(self, limit: int = 120) -> list[dict]:
+        with self._db() as db:
+            rows = db.execute("SELECT * FROM history ORDER BY day DESC LIMIT ?", (max(1, min(limit, 1000)),)).fetchall()
+            return [dict(r) | {"year": r["day"] // 365 + 1, "doy": r["day"] % 365 + 1} for r in reversed(rows)]
+
+    def employment_history(self, cid: int) -> list[dict]:
+        with self._db() as db:
+            return [dict(r) for r in db.execute(
+                "SELECT * FROM employment_history WHERE citizen_id=? ORDER BY start_day DESC, id DESC", (cid,))]
 
     def relationships(self) -> list[dict]:
         with self._db() as db:

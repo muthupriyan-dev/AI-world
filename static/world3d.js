@@ -1,43 +1,43 @@
-/* GENESIS — Enhanced Three.js 3D World Module
-   Preserves existing Three.js r128 engine & coordinate semantics while adding:
-   - Rich daylight / dusk / night lighting with hemisphere fill, soft shadows & starfield
-   - Lit cottage & school windows at night, plaza lantern, chimneys, riverbank & timber yard
-   - Drag to orbit (yaw + pitch), pinch/wheel/buttons to zoom, tap citizen or label to inspect
-   - Smooth Follow Citizen camera mode
-   - Projected HTML citizen name labels, activity dots & building labels
-   - Seasonal weather particles (Autumn rain, Winter snow, Spring pollen)
-   - Android performance mode (capped DPR, paused RAF when hidden, ResizeObserver) */
+/* GENESIS — Large Scalable Stylized 3D Village World
+   Integrates GenesisCharacters expressive cartoon villagers with a rich 160x160 living island:
+   - Town Hall, Hospital/Clinic, School (with construction site state), Market & Shops, Workshop, Timber Yard
+   - Expanded Farmlands with Barn & spinning Windmill, winding River flowing into a scenic Lake with lily pads
+   - Community Plaza with animated tiered fountain, benches, flowerbeds & lanterns
+   - Orbit, Pan (right-drag / Shift+drag / mobile Pan toggle), Zoom, Reset, Follow Citizen, LOD labels */
 
 window.GenesisWorld3D = (function () {
   const SKY = {
-    Spring: { bg: 0x8bc9f5, fog: 0x8bc9f5, sun: 0xfff5dc, amb: 0xdff2ff, hemiGround: 0x3b6633, sunInt: 1.05, ambInt: 0.45 },
-    Summer: { bg: 0x67b8f7, fog: 0x7ac3f7, sun: 0xfff1c4, amb: 0xe6f4ff, hemiGround: 0x456e2d, sunInt: 1.18, ambInt: 0.48 },
-    Autumn: { bg: 0x6f849c, fog: 0x76899e, sun: 0xffd7a8, amb: 0xc9d4e0, hemiGround: 0x5c4b2b, sunInt: 0.72, ambInt: 0.42 },
-    Winter: { bg: 0xaec3d8, fog: 0xb8cbdc, sun: 0xeef5ff, amb: 0xdbe8f5, hemiGround: 0x7c8fa1, sunInt: 0.85, ambInt: 0.55 },
+    Spring: { bg: 0x93d1ff, fog: 0xaadbf9, sun: 0xfff6e0, amb: 0xe6f4ff, hemiGround: 0x457335, sunInt: 1.15, ambInt: 0.56 },
+    Summer: { bg: 0x74c2ff, fog: 0x9fd6fc, sun: 0xfff3cb, amb: 0xeef7ff, hemiGround: 0x4d7d36, sunInt: 1.24, ambInt: 0.58 },
+    Autumn: { bg: 0x99abc2, fog: 0xa8b8cc, sun: 0xffd7ab, amb: 0xd9e1ec, hemiGround: 0x6b5632, sunInt: 0.85, ambInt: 0.52 },
+    Winter: { bg: 0xc2d4e6, fog: 0xd2e0ee, sun: 0xf4f8ff, amb: 0xe4eef8, hemiGround: 0x8ea0b2, sunInt: 0.96, ambInt: 0.62 },
   };
-  const NIGHT_SKY = { bg: 0x071022, fog: 0x0a162c, sun: 0x8eb3ff, amb: 0x263a66, hemiGround: 0x101c1a, sunInt: 0.28, ambInt: 0.28 };
+  const NIGHT_SKY = { bg: 0x0b1730, fog: 0x102040, sun: 0x9bc0ff, amb: 0x334d7a, hemiGround: 0x142622, sunInt: 0.35, ambInt: 0.36 };
 
   const ACTIVITY_META = {
-    sleep: { color: "#818cf8", label: "Sleeping" },
-    eat: { color: "#f6cd72", label: "Eating" },
-    socialize: { color: "#4fd193", label: "Talking" },
-    explore: { color: "#4da6ff", label: "Walking" },
-    create: { color: "#f472b6", label: "Creating" },
-    work: { color: "#fbbf24", label: "Working" },
-    study: { color: "#38bdf8", label: "Learning" },
-    idle: { color: "#94a3b8", label: "Idle" },
+    sleep: { color: "#6366f1", label: "Sleeping" },
+    eat: { color: "#f59e0b", label: "Eating" },
+    socialize: { color: "#16a34a", label: "Talking" },
+    explore: { color: "#0284c7", label: "Walking" },
+    create: { color: "#db2777", label: "Creating" },
+    work: { color: "#d97706", label: "Working" },
+    study: { color: "#0ea5e9", label: "Learning" },
+    idle: { color: "#64748b", label: "Idle" },
   };
 
   function activityDisplay(c) {
-    if (c.activity === "work" && c.job === "farmer") return { color: "#4fd193", label: "Farming" };
-    if (c.activity === "work" && c.job === "builder") return { color: "#f59e0b", label: "Building" };
-    if (c.activity === "work" && c.job) return { color: "#fbbf24", label: c.job[0].toUpperCase() + c.job.slice(1) };
+    if (c.activity === "work" && c.job === "farmer") return { color: "#16a34a", label: "Farming" };
+    if (c.activity === "work" && c.job === "builder") return { color: "#d97706", label: "Building" };
+    if (c.activity === "work" && c.job === "doctor") return { color: "#e11d48", label: "Treating" };
+    if (c.activity === "work" && c.job === "teacher") return { color: "#0284c7", label: "Teaching" };
+    if (c.activity === "work" && c.job === "merchant") return { color: "#a21caf", label: "Trading" };
+    if (c.activity === "work" && c.job) return { color: "#d97706", label: c.job[0].toUpperCase() + c.job.slice(1) };
     return ACTIVITY_META[c.activity] || ACTIVITY_META.idle;
   }
 
   function create(container, labelsLayer, callbacks) {
     if (typeof THREE === "undefined") {
-      container.innerHTML = `<div class="empty-state" style="margin:2rem"><h3>3D Engine Unavailable</h3><p>Three.js could not be loaded (offline or blocked CDN). You can still inspect every citizen and stat across the dashboard.</p></div>`;
+      container.innerHTML = `<div class="empty-state" style="margin:2rem"><h3>3D Engine Unavailable</h3><p>Three.js could not be loaded (offline or blocked CDN). You can still explore every view across the dashboard.</p></div>`;
       return null;
     }
 
@@ -51,40 +51,40 @@ window.GenesisWorld3D = (function () {
     }, callbacks.getPrefs ? callbacks.getPrefs() : {});
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x0a162c, 0.0085);
+    scene.fog = new THREE.FogExp2(0x9fd6fc, 0.0042);
 
-    const camera = new THREE.PerspectiveCamera(46, 1, 0.5, 420);
+    const camera = new THREE.PerspectiveCamera(46, 1, 0.6, 560);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: isMobile ? "low-power" : "high-performance" });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prefs.highQuality ? 2 : 1.25));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prefs.highQuality ? 2 : 1.35));
     renderer.shadowMap.enabled = prefs.highQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputEncoding = THREE.sRGBEncoding;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+    renderer.toneMappingExposure = 0.98;
     container.insertBefore(renderer.domElement, container.firstChild);
 
-    // Lights
-    const hemi = new THREE.HemisphereLight(0xdff2ff, 0x2c4d26, 0.42);
-    const sun = new THREE.DirectionalLight(0xfff5dc, 1.0);
-    sun.position.set(28, 42, 20);
+    // Lighting
+    const hemi = new THREE.HemisphereLight(0xeef7ff, 0x457335, 0.56);
+    const sun = new THREE.DirectionalLight(0xfff5dc, 1.15);
+    sun.position.set(42, 64, 34);
     sun.castShadow = prefs.highQuality;
     sun.shadow.mapSize.width = isMobile ? 1024 : 2048;
     sun.shadow.mapSize.height = isMobile ? 1024 : 2048;
-    sun.shadow.camera.near = 5;
-    sun.shadow.camera.far = 140;
-    const d = 42;
-    sun.shadow.camera.left = -d;
-    sun.shadow.camera.right = d;
-    sun.shadow.camera.top = d;
-    sun.shadow.camera.bottom = -d;
+    sun.shadow.camera.near = 10;
+    sun.shadow.camera.far = 220;
+    const sd = 78;
+    sun.shadow.camera.left = -sd;
+    sun.shadow.camera.right = sd;
+    sun.shadow.camera.top = sd;
+    sun.shadow.camera.bottom = -sd;
     sun.shadow.bias = -0.0005;
 
-    const plazaLight = new THREE.PointLight(0xffb85c, 0, 20, 1.6);
-    plazaLight.position.set(0, 3.6, 0);
+    const plazaLight = new THREE.PointLight(0xffcb78, 0, 32, 1.4);
+    plazaLight.position.set(0, 6, 0);
     scene.add(hemi, sun, plazaLight);
 
-    const makeMat = (color, opts = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.88, metalness: 0.03 }, opts));
-    const windowMat = new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0xffb84d, emissiveIntensity: 0.1, roughness: 0.25 });
+    const makeMat = (color, opts = {}) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.85, metalness: 0.03 }, opts));
+    const windowMat = new THREE.MeshStandardMaterial({ color: 0xfff0b3, emissive: 0xffc45e, emissiveIntensity: 0.08, roughness: 0.2 });
 
     function addMesh(geo, mat, x, y, z, parent = scene, cast = false, receive = true) {
       const m = new THREE.Mesh(geo, mat);
@@ -94,243 +94,407 @@ window.GenesisWorld3D = (function () {
       parent.add(m);
       return m;
     }
+    const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
-    const box = (w, h, d2) => new THREE.BoxGeometry(w, h, d2);
-
-    // Terrain island base + subtle outer apron
-    const groundMat = makeMat(0x36692f, { roughness: 0.96 });
-    addMesh(box(92, 2.2, 92), groundMat, 0, -1.1, 0, scene, false, true);
-    addMesh(box(120, 2.6, 120), makeMat(0x1f362d, { roughness: 1 }), 0, -2.1, 0, scene, false, false);
-
-    // Soft cobblestone roads
-    const roadMat = makeMat(0x7c7262, { roughness: 0.95 });
-    addMesh(box(90, 0.08, 3.2), roadMat, 0, 0.03, 0);
-    addMesh(box(3.2, 0.08, 90), roadMat, 0, 0.04, 0);
-    // Road curb accents
-    const curbMat = makeMat(0x9a907d, { roughness: 0.9 });
-    addMesh(box(90, 0.09, 0.22), curbMat, 0, 0.045, 1.65);
-    addMesh(box(90, 0.09, 0.22), curbMat, 0, 0.045, -1.65);
-
-    // River + sandy banks + animated water shimmer
-    addMesh(box(17.5, 0.12, 92), makeMat(0xb39f72, { roughness: 0.95 }), -33, -0.02, 0);
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x2675bd,
-      roughness: 0.18,
-      metalness: 0.28,
-      transparent: true,
-      opacity: 0.92,
+    // ===== EXPANSIVE 160x160 VILLAGE TERRAIN =====
+    const groundMat = makeMat(0x5ea84f, { roughness: 0.94 });
+    addMesh(box(168, 2.4, 168), groundMat, 0, -1.2, 0);
+    // Gentle distant rolling hills around the island border for scale & horizon beauty
+    const hillMat = makeMat(0x478c41, { roughness: 0.96 });
+    [[-68, -62, 26, 9], [66, -64, 30, 11], [74, 24, 22, 8], [-72, 48, 25, 9], [28, 70, 28, 8], [-38, -74, 24, 8]].forEach(([hx, hz, r, h]) => {
+      const hill = addMesh(new THREE.ConeGeometry(r, h, 9), hillMat, hx, h / 2 - 1.5, hz, scene, false, true);
+      hill.scale.set(1.3, 1, 1.0);
     });
-    const waterMesh = addMesh(box(14, 0.16, 92), waterMat, -33, 0.05, 0, scene, false, true);
 
-    // Wooden footbridge crossing the river
-    const woodMat = makeMat(0x705136, { roughness: 0.9 });
-    addMesh(box(17, 0.25, 3.8), woodMat, -33, 0.35, 0, scene, true, true);
-    for (let x = -40; x <= -26; x += 3.5) {
-      addMesh(box(0.24, 1.0, 0.24), woodMat, x, 0.85, 1.75, scene, true);
-      addMesh(box(0.24, 1.0, 0.24), woodMat, x, 0.85, -1.75, scene, true);
-    }
-    addMesh(box(17, 0.18, 0.18), woodMat, -33, 1.25, 1.75);
-    addMesh(box(17, 0.18, 0.18), woodMat, -33, 1.25, -1.75);
+    // Paved Cobblestone Road Network
+    const roadMat = makeMat(0xcbbca0, { roughness: 0.94 });
+    const curbMat = makeMat(0xa89b82, { roughness: 0.92 });
+    addMesh(box(138, 0.09, 4.4), roadMat, 0, 0.03, 0);
+    addMesh(box(4.4, 0.09, 138), roadMat, 0, 0.04, 0);
+    // Secondary ring road around central village
+    addMesh(box(64, 0.08, 3.0), roadMat, 0, 0.028, 24);
+    addMesh(box(64, 0.08, 3.0), roadMat, 0, 0.028, -24);
+    addMesh(box(3.0, 0.08, 51), roadMat, -32, 0.028, 0);
+    addMesh(box(3.0, 0.08, 51), roadMat, 32, 0.028, 0);
+    addMesh(box(138, 0.1, 0.3), curbMat, 0, 0.05, 2.3);
+    addMesh(box(138, 0.1, 0.3), curbMat, 0, 0.05, -2.3);
 
-    // Farm plot with rich soil & golden wheat rows
-    addMesh(box(15.5, 0.14, 13.5), makeMat(0x5c4223, { roughness: 0.98 }), 14, 0.06, 12);
-    const cropMat = makeMat(0xcfb847, { roughness: 0.85 });
-    const crops = [];
-    for (let i = 0; i < 7; i++) {
-      const cMesh = addMesh(box(13.8, 0.48, 0.42), cropMat, 14, 0.32, 6.8 + i * 1.75, scene, true, true);
-      crops.push(cMesh);
+    // ===== WINDING RIVER + SCENIC LAKE =====
+    const sandMat = makeMat(0xd6c396, { roughness: 0.95 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x3b9be0, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.9 });
+    // River channel on west side
+    addMesh(box(18, 0.12, 166), sandMat, -48, -0.02, 0);
+    const riverWater = addMesh(box(13.5, 0.16, 166), waterMat, -48, 0.05, 0);
+    // Scenic Lake connected on south-west / south
+    addMesh(new THREE.CylinderGeometry(20, 21, 0.14, 28), sandMat, -28, -0.02, 48);
+    const lakeWater = addMesh(new THREE.CylinderGeometry(17.5, 17.5, 0.18, 28), waterMat, -28, 0.06, 48);
+    // Lily pads & shoreline rocks
+    const lilyMat = makeMat(0x2f8541);
+    [[-24, 45], [-21, 52], [-34, 44], [-31, 56]].forEach(([lx, lz]) => {
+      addMesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 10), lilyMat, lx, 0.16, lz, scene, false, false);
+    });
+    const rockMat = makeMat(0x8c969c, { roughness: 0.95 });
+    [[-40, 34, 1.3], [-14, 42, 1.1], [-12, 54, 1.5], [-42, 58, 1.6]].forEach(([rx, rz, rs]) => {
+      addMesh(new THREE.DodecahedronGeometry(rs, 0), rockMat, rx, rs * 0.45, rz, scene, true, true);
+    });
+
+    // Arched Wooden Footbridge crossing the river
+    const woodMat = makeMat(0x805a39, { roughness: 0.88 });
+    addMesh(box(20, 0.32, 5.2), woodMat, -48, 0.42, 0, scene, true, true);
+    for (let bx = -56; bx <= -40; bx += 4) {
+      addMesh(box(0.32, 1.25, 0.32), woodMat, bx, 1.0, 2.4, scene, true);
+      addMesh(box(0.32, 1.25, 0.32), woodMat, bx, 1.0, -2.4, scene, true);
     }
-    // Timber yard near builder area
-    addMesh(box(7.5, 0.12, 6.5), makeMat(0x6e5f4d, { roughness: 0.95 }), -22, 0.05, 8.5);
+    addMesh(box(20, 0.22, 0.22), woodMat, -48, 1.55, 2.4);
+    addMesh(box(20, 0.22, 0.22), woodMat, -48, 1.55, -2.4);
+
+    // ===== GRAND COMMUNITY PLAZA & ANIMATED FOUNTAIN =====
+    addMesh(new THREE.CylinderGeometry(8.5, 9.0, 0.16, 36), makeMat(0xd1c7b4, { roughness: 0.9 }), 0, 0.08, 0);
+    addMesh(new THREE.CylinderGeometry(6.6, 6.6, 0.2, 36), makeMat(0xe5ddd0, { roughness: 0.88 }), 0, 0.1, 0);
+    // Tiered Fountain
+    const stoneMat = makeMat(0xbac2c7, { roughness: 0.72 });
+    addMesh(new THREE.CylinderGeometry(2.6, 2.9, 0.65, 20), stoneMat, 0, 0.42, 0, scene, true, true);
+    addMesh(new THREE.CylinderGeometry(2.25, 2.25, 0.18, 20), waterMat, 0, 0.68, 0, scene, false, false);
+    addMesh(new THREE.CylinderGeometry(0.45, 0.65, 1.8, 12), stoneMat, 0, 1.25, 0, scene, true);
+    addMesh(new THREE.CylinderGeometry(1.15, 0.45, 0.35, 14), stoneMat, 0, 2.0, 0, scene, true);
+    const fountainJet = addMesh(new THREE.ConeGeometry(0.42, 1.25, 10), new THREE.MeshStandardMaterial({ color: 0xbfe6ff, transparent: true, opacity: 0.78 }), 0, 2.75, 0, scene, false, false);
+    // Park benches & lamps around plaza
     for (let i = 0; i < 4; i++) {
-      const log = addMesh(new THREE.CylinderGeometry(0.28, 0.28, 3.8, 8), woodMat, -22, 0.35 + (i > 1 ? 0.45 : 0), 7.4 + (i % 2) * 0.7 + (i > 1 ? 0.35 : 0), scene, true);
-      log.rotation.z = Math.PI / 2;
+      const ang = i * (Math.PI / 2) + Math.PI / 4;
+      const bx = Math.cos(ang) * 5.2, bz = Math.sin(ang) * 5.2;
+      const bench = new THREE.Group();
+      addMesh(box(2.0, 0.16, 0.65), woodMat, 0, 0.42, 0, bench, true);
+      addMesh(box(2.0, 0.45, 0.12), woodMat, 0, 0.7, -0.26, bench, true);
+      bench.position.set(bx, 0, bz);
+      bench.rotation.y = -ang + Math.PI / 2;
+      scene.add(bench);
+      // Corner lantern post
+      const lx = Math.cos(ang) * 7.6, lz = Math.sin(ang) * 7.6;
+      addMesh(new THREE.CylinderGeometry(0.08, 0.12, 3.0, 8), makeMat(0x2a3730), lx, 1.5, lz, scene, true);
+      addMesh(new THREE.OctahedronGeometry(0.28, 0), windowMat, lx, 3.15, lz, scene, false, false);
     }
 
-    // Community Plaza with concentric stone rings & glowing lantern
-    addMesh(new THREE.CylinderGeometry(5.2, 5.5, 0.14, 32), makeMat(0x9e9585, { roughness: 0.9 }), 0, 0.07, 0);
-    addMesh(new THREE.CylinderGeometry(3.8, 3.8, 0.17, 32), makeMat(0xb8af9d, { roughness: 0.88 }), 0, 0.085, 0);
-    // Central lantern post
-    addMesh(new THREE.CylinderGeometry(0.18, 0.28, 0.7, 8), makeMat(0x6e6a61), 0, 0.45, 0, scene, true);
-    addMesh(new THREE.CylinderGeometry(0.1, 0.12, 2.8, 8), makeMat(0x2a313b, { metalness: 0.4, roughness: 0.5 }), 0, 2.0, 0, scene, true);
-    const lanternGlass = addMesh(new THREE.OctahedronGeometry(0.32, 0), windowMat, 0, 3.55, 0, scene, false, false);
-
-    // Forest trees (varied pine & leafy silhouettes)
-    const trunkMat = makeMat(0x5e3f24, { roughness: 0.95 });
-    const pineMats = [makeMat(0x245c2f), makeMat(0x2e6e39), makeMat(0x1f4f2b)];
-    const leafyMats = [makeMat(0x3a823f), makeMat(0x4b9446)];
-    const forestMeshes = [];
-    for (let i = 0; i < 66; i++) {
-      const x = -22 + (i * 19) % 62;
-      const z = (i % 2 ? 1 : -1) * (23 + (i * 7) % 19);
-      if (Math.abs(x + 33) < 10.5) continue;
-      const hScale = 0.78 + (i % 5) * 0.14;
-      const tree = new THREE.Group();
-      addMesh(new THREE.CylinderGeometry(0.18 * hScale, 0.3 * hScale, 1.5 * hScale, 7), trunkMat, 0, 0.75 * hScale, 0, tree, true, false);
-      if (i % 3 === 0) {
-        const lm = leafyMats[i % leafyMats.length];
-        addMesh(new THREE.DodecahedronGeometry(1.45 * hScale, 0), lm, 0, 2.25 * hScale, 0, tree, true, false);
-        forestMeshes.push({ mesh: tree.children[1], mat: lm });
-      } else {
-        const pm = pineMats[i % pineMats.length];
-        addMesh(new THREE.ConeGeometry(1.4 * hScale, 2.4 * hScale, 7), pm, 0, 2.1 * hScale, 0, tree, true, false);
-        addMesh(new THREE.ConeGeometry(1.0 * hScale, 2.0 * hScale, 7), pm, 0, 3.2 * hScale, 0, tree, true, false);
-        forestMeshes.push({ mesh: tree.children[1], mat: pm });
-      }
-      tree.position.set(x, 0, z);
-      scene.add(tree);
-    }
-
-    // Night Starfield
-    const starCount = isMobile ? 400 : 800;
-    const starGeo = new THREE.BufferGeometry();
-    const starPos = new Float32Array(starCount * 3);
-    for (let i = 0; i < starCount; i++) {
-      const theta = Math.random() * Math.PI * 2;
-      const phi = Math.random() * Math.PI * 0.42;
-      const r = 160;
-      starPos[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
-      starPos[i * 3 + 1] = Math.cos(phi) * r + 15;
-      starPos[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;
-    }
-    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe6f0ff, size: 1.15, transparent: true, opacity: 0.85 }));
-    stars.visible = false;
-    scene.add(stars);
-
-    // Weather Particles (Rain / Snow / Spring Blossoms)
-    const particleCount = isMobile ? 450 : 950;
-    const weatherGeo = new THREE.BufferGeometry();
-    const weatherArr = new Float32Array(particleCount * 3);
-    for (let i = 0; i < particleCount; i++) {
-      weatherArr[i * 3] = Math.random() * 82 - 41;
-      weatherArr[i * 3 + 1] = Math.random() * 34;
-      weatherArr[i * 3 + 2] = Math.random() * 82 - 41;
-    }
-    weatherGeo.setAttribute("position", new THREE.BufferAttribute(weatherArr, 3));
-    const weatherMat = new THREE.PointsMaterial({ color: 0xaaccff, size: 0.22, transparent: true, opacity: 0.65 });
-    const weather = new THREE.Points(weatherGeo, weatherMat);
-    weather.visible = false;
-    scene.add(weather);
-
-    // Buildings
-    function addBuilding(x, z, wallColor, roofColor, size = 3.2, isSchool = false) {
+    // ===== BUILDING HELPERS =====
+    function makeCottage(x, z, wallColor, roofColor, size = 3.9, style = 0) {
       const g = new THREE.Group();
-      const wallH = isSchool ? 2.9 : 2.15;
-      // Foundation slab
-      addMesh(box(size + 0.36, 0.24, size + 0.36), makeMat(0x6e6a63), 0, 0.12, 0, g, false, true);
-      // Walls
-      addMesh(box(size, wallH, size), makeMat(wallColor, { roughness: 0.88 }), 0, 0.24 + wallH / 2, 0, g, true, true);
-      // Roof
-      const roof = addMesh(new THREE.ConeGeometry(size * 0.82, isSchool ? 2.2 : 1.75, 4), makeMat(roofColor, { roughness: 0.78 }), 0, 0.24 + wallH + (isSchool ? 1.05 : 0.82), 0, g, true, true);
+      const wh = 2.6 + (style % 2) * 0.45;
+      addMesh(box(size + 0.5, 0.3, size + 0.5), makeMat(0x9ca3a8), 0, 0.15, 0, g);
+      addMesh(box(size, wh, size), makeMat(wallColor, { roughness: 0.85 }), 0, 0.3 + wh / 2, 0, g, true, true);
+      const roof = addMesh(new THREE.ConeGeometry(size * 0.84, 2.2, 4), makeMat(roofColor, { roughness: 0.72 }), 0, 0.3 + wh + 1.05, 0, g, true, true);
       roof.rotation.y = Math.PI / 4;
-      // Door
-      addMesh(box(isSchool ? 1.15 : 0.68, isSchool ? 1.55 : 1.18, 0.12), makeMat(0x4f3520), 0, 0.24 + (isSchool ? 0.77 : 0.59), size / 2 + 0.04, g, false, true);
-      // Chimney for cottages
-      if (!isSchool) {
-        addMesh(box(0.5, 1.3, 0.5), makeMat(0x6f6860), size * 0.28, wallH + 0.9, -size * 0.22, g, true, false);
-      } else {
-        // Bell tower spire
-        addMesh(box(1.1, 1.2, 1.1), makeMat(wallColor), 0, wallH + 2.3, 0, g, true, false);
-        addMesh(new THREE.ConeGeometry(0.95, 1.1, 4), makeMat(roofColor), 0, wallH + 3.4, 0, g, true, false).rotation.y = Math.PI / 4;
-      }
-      // Glowing windows on front & sides
-      const winPositions = isSchool
-        ? [[-1.6, 1.65, size / 2 + 0.05], [1.6, 1.65, size / 2 + 0.05], [-size / 2 - 0.05, 1.65, 0], [size / 2 + 0.05, 1.65, 0]]
-        : [[-size * 0.3, 1.35, size / 2 + 0.05], [size * 0.3, 1.35, size / 2 + 0.05], [size / 2 + 0.05, 1.35, 0]];
-      winPositions.forEach(([wx, wy, wz], idx) => {
-        const w = isSchool ? 0.85 : 0.48;
-        const side = Math.abs(wx) > size / 2;
-        addMesh(box(side ? 0.08 : w, 0.58, side ? w : 0.08), windowMat, wx, wy, wz, g, false, false);
+      // Door + tiny awning
+      addMesh(box(0.85, 1.45, 0.14), makeMat(0x5c3a21), 0, 0.3 + 0.72, size / 2 + 0.04, g);
+      addMesh(box(1.25, 0.16, 0.55), makeMat(roofColor), 0, 0.3 + 1.58, size / 2 + 0.25, g, true);
+      // Chimney
+      addMesh(box(0.62, 1.6, 0.62), makeMat(0x8a7d72), size * 0.28, wh + 1.1, -size * 0.22, g, true);
+      // Windows + flower box
+      [-size * 0.29, size * 0.29].forEach(wx => {
+        addMesh(box(0.64, 0.72, 0.1), windowMat, wx, 0.3 + wh * 0.56, size / 2 + 0.04, g, false, false);
+        addMesh(box(0.76, 0.2, 0.28), makeMat(0x705136), wx, 0.3 + wh * 0.38, size / 2 + 0.16, g);
+        addMesh(box(0.64, 0.16, 0.18), makeMat(style % 2 ? 0xf43f5e : 0xfacc15), wx, 0.3 + wh * 0.45, size / 2 + 0.16, g, false, false);
       });
+      addMesh(box(0.1, 0.72, 0.68), windowMat, size / 2 + 0.04, 0.3 + wh * 0.56, 0, g, false, false);
       g.position.set(x, 0, z);
       scene.add(g);
       return g;
     }
 
-    const homeAt = i => ({ x: -6 - (i % 4) * 5.2, z: -7 - Math.floor(i / 4) * 5.2 });
-    let housesBuilt = 0;
-    let schoolBuilt = false;
+    // ===== CIVIC LANDMARKS =====
+    // 1. Town Hall / Community Hall (North of Plaza)
+    (function buildTownHall() {
+      const g = new THREE.Group();
+      addMesh(box(11, 0.5, 8.5), stoneMat, 0, 0.25, 0, g);
+      addMesh(box(10, 4.4, 7.2), makeMat(0xf5f0e6), 0, 2.7, 0, g, true, true);
+      const roof = addMesh(new THREE.ConeGeometry(7.6, 3.2, 4), makeMat(0x166534, { roughness: 0.7 }), 0, 6.4, 0, g, true);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.15, 1, 0.85);
+      // Pillars at entrance
+      [-3.2, -1.2, 1.2, 3.2].forEach(px => addMesh(new THREE.CylinderGeometry(0.28, 0.32, 4.0, 10), makeMat(0xe5e0d6), px, 2.5, 4.0, g, true));
+      addMesh(box(8.2, 0.5, 1.6), makeMat(0x15803d), 0, 4.65, 3.9, g, true);
+      addMesh(box(1.7, 2.4, 0.18), makeMat(0x5c3a21), 0, 1.7, 3.65, g);
+      // Clock face
+      addMesh(new THREE.CylinderGeometry(0.85, 0.85, 0.16, 16), makeMat(0xffffff), 0, 5.65, 3.5, g).rotation.x = Math.PI / 2;
+      // Flagpole
+      addMesh(new THREE.CylinderGeometry(0.06, 0.08, 4.0, 8), makeMat(0x64748b), 0, 8.8, 0, g, true);
+      addMesh(box(1.6, 0.85, 0.08), makeMat(0x16a34a), 0.82, 10.2, 0, g, true);
+      g.position.set(0, 0, -14.5);
+      scene.add(g);
+    })();
 
+    // 2. Village Clinic / Hospital (West-North)
+    (function buildHospital() {
+      const g = new THREE.Group();
+      addMesh(box(9.6, 0.35, 7.6), stoneMat, 0, 0.17, 0, g);
+      addMesh(box(8.8, 4.0, 6.8), makeMat(0xffffff), 0, 2.35, 0, g, true, true);
+      addMesh(box(9.2, 0.55, 7.2), makeMat(0x0f766e), 0, 4.55, 0, g, true);
+      // Prominent red cross sign
+      const red = makeMat(0xdc2626);
+      addMesh(box(1.9, 0.55, 0.2), red, 0, 3.4, 3.48, g, false, false);
+      addMesh(box(0.55, 1.9, 0.2), red, 0, 3.4, 3.48, g, false, false);
+      addMesh(box(1.6, 2.2, 0.16), makeMat(0xbae6fd), 0, 1.45, 3.45, g);
+      [-2.8, 2.8].forEach(wx => addMesh(box(1.1, 1.0, 0.12), windowMat, wx, 2.4, 3.45, g, false, false));
+      g.position.set(-19, 0, 14);
+      scene.add(g);
+    })();
+
+    // 3. Craft Workshop & Timber Yard (South-West of square)
+    (function buildWorkshop() {
+      const g = new THREE.Group();
+      addMesh(box(9.5, 0.25, 8), makeMat(0x9e8c72), 0, 0.12, 0, g);
+      addMesh(box(6.4, 3.1, 5.2), makeMat(0x7c5a3c), -1.1, 1.8, -0.6, g, true, true);
+      addMesh(box(7.2, 0.35, 6.0), makeMat(0x475569), -1.1, 3.5, -0.6, g, true);
+      addMesh(box(0.85, 2.4, 0.85), makeMat(0x52525b), -3.2, 4.6, -2.0, g, true);
+      // Stacked lumber logs
+      for (let i = 0; i < 4; i++) {
+        const log = addMesh(new THREE.CylinderGeometry(0.32, 0.32, 4.2, 8), woodMat, 2.8, 0.52 + (i > 1 ? 0.52 : 0), -1.0 + (i % 2) * 0.78 + (i > 1 ? 0.36 : 0), g, true);
+        log.rotation.x = Math.PI / 2;
+      }
+      g.position.set(-22, 0, -14);
+      scene.add(g);
+    })();
+
+    // 4. Expanded Farmlands + Barn + Spinning Windmill (East-South)
+    let windmillBlades = null;
+    (function buildFarm() {
+      addMesh(box(24, 0.16, 20), makeMat(0x73522c, { roughness: 0.98 }), 24, 0.08, 16);
+      const wheatMat = makeMat(0xe5c749, { roughness: 0.85 });
+      const greenCropMat = makeMat(0x499c3c, { roughness: 0.85 });
+      for (let i = 0; i < 9; i++) {
+        addMesh(box(19.5, 0.62, 0.72), i < 5 ? wheatMat : greenCropMat, 24, 0.42, 8.2 + i * 1.9, scene, true, true);
+      }
+      // Barn
+      const barn = new THREE.Group();
+      addMesh(box(6.6, 3.8, 5.4), makeMat(0xb44132), 0, 1.9, 0, barn, true, true);
+      const br = addMesh(new THREE.ConeGeometry(5.1, 2.6, 4), makeMat(0x523c31), 0, 5.0, 0, barn, true);
+      br.rotation.y = Math.PI / 4;
+      addMesh(box(2.0, 2.4, 0.15), makeMat(0xfef3c7), 0, 1.2, 2.75, barn);
+      barn.position.set(39, 0, 14);
+      scene.add(barn);
+      // Windmill
+      const mill = new THREE.Group();
+      addMesh(new THREE.CylinderGeometry(1.4, 2.6, 8.6, 10), makeMat(0xede6d6), 0, 4.3, 0, mill, true);
+      addMesh(new THREE.ConeGeometry(1.75, 2.2, 10), makeMat(0x9a3412), 0, 9.6, 0, mill, true);
+      windmillBlades = new THREE.Group();
+      windmillBlades.position.set(0, 7.6, 1.65);
+      for (let i = 0; i < 4; i++) {
+        const arm = new THREE.Group();
+        arm.rotation.z = i * (Math.PI / 2);
+        addMesh(box(0.24, 5.2, 0.12), woodMat, 0, 2.6, 0, arm, true);
+        addMesh(box(1.15, 3.6, 0.06), makeMat(0xf8fafc), 0.62, 3.1, 0.06, arm, true);
+        windmillBlades.add(arm);
+      }
+      mill.add(windmillBlades);
+      mill.position.set(38, 0, 24);
+      scene.add(mill);
+    })();
+
+    // 5. Market / Shops (East of plaza, grows dynamically as businesses emerge!)
+    const marketAnchor = { x: 18, z: -8 };
+    const marketStallColors = [0xdc2626, 0x16a34a, 0x2563eb, 0xd97706, 0x9333ea, 0x0d9488];
+    let stallsBuilt = 0;
+    function addMarketStall(i) {
+      const g = new THREE.Group();
+      const x = marketAnchor.x + (i % 3) * 5.2;
+      const z = marketAnchor.z - Math.floor(i / 3) * 5.2;
+      addMesh(box(3.8, 0.9, 2.2), woodMat, 0, 0.45, 0, g, true);
+      [[-1.7, -0.9], [1.7, -0.9], [-1.7, 0.9], [1.7, 0.9]].forEach(([px, pz]) => {
+        addMesh(box(0.18, 2.8, 0.18), woodMat, px, 1.4, pz, g, true);
+      });
+      const awning = addMesh(box(4.2, 0.25, 2.8), makeMat(marketStallColors[i % marketStallColors.length]), 0, 2.9, 0.15, g, true);
+      awning.rotation.x = 0.18;
+      // Crates of produce
+      addMesh(box(0.8, 0.5, 0.8), makeMat(0xe5c749), -1.0, 1.15, 0.1, g);
+      addMesh(box(0.8, 0.5, 0.8), makeMat(0x22c55e), 0.1, 1.15, 0.1, g);
+      addMesh(box(0.8, 0.5, 0.8), makeMat(0xf97316), 1.1, 1.15, 0.1, g);
+      g.position.set(x, 0, z);
+      scene.add(g);
+    }
+    // Always display at least 2 charming village market stalls
+    while (stallsBuilt < 2) addMarketStall(stallsBuilt++);
+
+    // 6. School (Built or Pending construction frame)
+    let schoolBuilt = false;
+    let schoolFrame = new THREE.Group();
+    addMesh(box(10, 0.22, 8), makeMat(0x9ca3a8), 0, 0.11, 0, schoolFrame);
+    for (const [fx, fz] of [[-4.5, -3.5], [4.5, -3.5], [-4.5, 3.5], [4.5, 3.5]]) {
+      addMesh(box(0.32, 2.8, 0.32), woodMat, fx, 1.4, fz, schoolFrame, true);
+    }
+    schoolFrame.position.set(19, 0, -24);
+    scene.add(schoolFrame);
+
+    function buildRealSchool() {
+      scene.remove(schoolFrame);
+      const g = new THREE.Group();
+      addMesh(box(11, 0.38, 8.8), stoneMat, 0, 0.19, 0, g);
+      addMesh(box(9.8, 3.8, 7.2), makeMat(0xf5ead2), 0, 2.28, 0, g, true, true);
+      const roof = addMesh(new THREE.ConeGeometry(7.2, 2.8, 4), makeMat(0x1d4ed8), 0, 5.5, 0, g, true);
+      roof.rotation.y = Math.PI / 4;
+      roof.scale.set(1.15, 1, 0.85);
+      addMesh(box(1.9, 2.2, 1.9), makeMat(0xf5ead2), 0, 6.2, 0, g, true);
+      addMesh(new THREE.ConeGeometry(1.6, 1.6, 4), makeMat(0x1e40af), 0, 8.0, 0, g, true).rotation.y = Math.PI / 4;
+      addMesh(box(1.6, 2.2, 0.16), makeMat(0x713f12), 0, 1.5, 3.65, g);
+      [-3.0, 3.0].forEach(wx => addMesh(box(1.2, 1.1, 0.12), windowMat, wx, 2.3, 3.65, g, false, false));
+      g.position.set(19, 0, -24);
+      scene.add(g);
+    }
+
+    // Dynamic Village Homes Cluster (scales cleanly with population!)
+    const homePalette = [
+      [0xfbf3e4, 0xc25438],
+      [0xf2efe9, 0x3f6e8c],
+      [0xf7f1e3, 0x5c7c40],
+      [0xfaece2, 0xa84a3b],
+    ];
+    const homeAt = i => {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      return { x: -12 - col * 6.8 + (row % 2) * 1.2, z: -28 - row * 7.4 };
+    };
+    let housesBuilt = 0;
+
+    // Lush Forest Trees (avoiding roads, plaza, lake, farm, buildings)
+    const trunkMat = makeMat(0x6b4628, { roughness: 0.94 });
+    const pineMats = [makeMat(0x286e37), makeMat(0x318040), makeMat(0x1f5c2d)];
+    const leafyMats = [makeMat(0x4a9e45), makeMat(0x62b04d)];
+    for (let i = 0; i < 110; i++) {
+      const angle = (i * 2.39996) % (Math.PI * 2);
+      const rad = 28 + ((i * 19) % 44);
+      const tx = Math.cos(angle) * rad * 1.1;
+      const tz = Math.sin(angle) * rad * 1.05;
+      // Exclude roads, lake, river, farm, town
+      if (Math.abs(tx) < 16 || Math.abs(tz) < 10) continue;
+      if (tx < -37 && tx > -60) continue; // river
+      if (Math.hypot(tx + 28, tz - 48) < 23) continue; // lake
+      if (tx > 8 && tx < 44 && tz > 3 && tz < 30) continue; // farm
+      if (tx > -48 && tx < -4 && tz < -22 && tz > -54) continue; // homes
+      if (Math.hypot(tx - 19, tz + 24) < 10) continue; // school
+      if (Math.hypot(tx + 19, tz - 14) < 9) continue; // hospital
+      if (Math.hypot(tx - 20, tz + 10) < 11) continue; // market
+
+      const hs = 0.85 + (i % 5) * 0.16;
+      const tree = new THREE.Group();
+      addMesh(new THREE.CylinderGeometry(0.22 * hs, 0.34 * hs, 1.9 * hs, 7), trunkMat, 0, 0.95 * hs, 0, tree, true, false);
+      if (i % 2 === 0) {
+        addMesh(new THREE.DodecahedronGeometry(1.75 * hs, 1), leafyMats[i % leafyMats.length], 0, 2.75 * hs, 0, tree, true, false);
+      } else {
+        addMesh(new THREE.ConeGeometry(1.65 * hs, 2.8 * hs, 7), pineMats[i % pineMats.length], 0, 2.5 * hs, 0, tree, true, false);
+        addMesh(new THREE.ConeGeometry(1.2 * hs, 2.3 * hs, 7), pineMats[(i + 1) % pineMats.length], 0, 3.8 * hs, 0, tree, true, false);
+      }
+      tree.position.set(tx, 0, tz);
+      scene.add(tree);
+    }
+
+    // Night Starfield
+    const starCount = isMobile ? 350 : 750;
+    const starGeo = new THREE.BufferGeometry();
+    const starArr = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.44, r = 210;
+      starArr[i * 3] = Math.sin(ph) * Math.cos(th) * r;
+      starArr[i * 3 + 1] = Math.cos(ph) * r + 20;
+      starArr[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
+    }
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starArr, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xeaf2ff, size: 1.3 }));
+    stars.visible = false;
+    scene.add(stars);
+
+    // Weather Particles
+    const wCount = isMobile ? 420 : 850;
+    const wGeo = new THREE.BufferGeometry();
+    const wArr = new Float32Array(wCount * 3);
+    for (let i = 0; i < wCount; i++) {
+      wArr[i * 3] = Math.random() * 140 - 70;
+      wArr[i * 3 + 1] = Math.random() * 44;
+      wArr[i * 3 + 2] = Math.random() * 140 - 70;
+    }
+    wGeo.setAttribute("position", new THREE.BufferAttribute(wArr, 3));
+    const wMat = new THREE.PointsMaterial({ color: 0x99ccff, size: 0.25, transparent: true, opacity: 0.65 });
+    const weather = new THREE.Points(wGeo, wMat);
+    weather.visible = false;
+    scene.add(weather);
+
+    // Landmark Labels
     const buildingLabels = [
-      { id: "plaza", text: "Community Plaza", pos: new THREE.Vector3(0, 4.4, 0) },
-      { id: "farm", text: "Farmlands", pos: new THREE.Vector3(14, 2.0, 12) },
-      { id: "river", text: "River Crossing", pos: new THREE.Vector3(-33, 2.3, 0) },
-      { id: "timber", text: "Timber Yard", pos: new THREE.Vector3(-22, 2.0, 8.5) },
-      { id: "homes", text: "Village Homes", pos: new THREE.Vector3(-8, 4.1, -8) },
+      { id: "plaza", text: "Community Plaza", pos: new THREE.Vector3(0, 4.6, 0) },
+      { id: "hall", text: "Town Hall", pos: new THREE.Vector3(0, 11.4, -14.5) },
+      { id: "hospital", text: "Clinic", pos: new THREE.Vector3(-19, 6.2, 14) },
+      { id: "workshop", text: "Workshop", pos: new THREE.Vector3(-22, 6.2, -14) },
+      { id: "farm", text: "Farmlands", pos: new THREE.Vector3(24, 3.0, 16) },
+      { id: "market", text: "Market", pos: new THREE.Vector3(21, 5.2, -8) },
+      { id: "lake", text: "Lake", pos: new THREE.Vector3(-28, 2.2, 48) },
+      { id: "homes", text: "Village Homes", pos: new THREE.Vector3(-16, 6.2, -28) },
+      { id: "school", text: "School Site", pos: new THREE.Vector3(19, 6.2, -24) },
     ];
     const buildingLabelEls = new Map();
-
     function syncBuildingLabels() {
       buildingLabels.forEach(b => {
-        if (!buildingLabelEls.has(b.id)) {
-          const el = document.createElement("div");
+        let el = buildingLabelEls.get(b.id);
+        if (!el) {
+          el = document.createElement("div");
           el.className = "w-building-label";
-          el.textContent = b.text;
           labelsLayer.appendChild(el);
           buildingLabelEls.set(b.id, el);
         }
+        el.textContent = b.text;
       });
     }
     syncBuildingLabels();
 
-    // Selection ring under selected citizen
+    // Selection Ring
     const selectRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.68, 0.92, 28),
-      new THREE.MeshBasicMaterial({ color: 0x4fd193, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      new THREE.RingGeometry(0.85, 1.15, 32),
+      new THREE.MeshBasicMaterial({ color: 0x16a34a, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
     );
     selectRing.rotation.x = -Math.PI / 2;
-    selectRing.position.y = 0.09;
+    selectRing.position.y = 0.14;
     selectRing.visible = false;
     scene.add(selectRing);
 
-    // Citizens
+    // Citizens (managed by GenesisCharacters!)
     const people = new Map();
     const labelEls = new Map();
 
-    function makeFigure(c) {
-      const g = new THREE.Group();
-      const torsoColor = c.gender === "female" ? 0xd95585 : 0x3f7be0;
-      addMesh(new THREE.CylinderGeometry(0.28, 0.39, 1.02, 10), makeMat(torsoColor, { roughness: 0.65 }), 0, 1.0, 0, g, true, false);
-      addMesh(new THREE.SphereGeometry(0.32, 12, 12), makeMat(0xd49a6a, { roughness: 0.6 }), 0, 1.82, 0, g, true, false);
-      // Hair accent
-      addMesh(new THREE.SphereGeometry(0.335, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.56), makeMat(c.gender === "female" ? 0x2f1e18 : 0x241d19), 0, 1.87, 0, g, false, false);
-      const legs = [-0.14, 0.14].map(lx =>
-        addMesh(box(0.18, 0.52, 0.2), makeMat(0x232a36), lx, 0.26, 0, g, true, false)
-      );
-      g.userData.citizenId = c.id;
-      scene.add(g);
-
+    function spawnCitizen(c) {
+      const p = window.GenesisCharacters
+        ? window.GenesisCharacters.createFigure(c)
+        : { g: new THREE.Group(), target: new THREE.Vector3(), data: c };
+      scene.add(p.g);
       const labelEl = document.createElement("button");
       labelEl.type = "button";
       labelEl.className = "w-label";
-      labelEl.addEventListener("click", (ev) => {
+      labelEl.addEventListener("click", ev => {
         ev.stopPropagation();
         selectCitizen(c.id, false);
       });
       labelsLayer.appendChild(labelEl);
       labelEls.set(c.id, labelEl);
-
-      return { g, legs, target: new THREE.Vector3(), data: c };
+      return p;
     }
 
     function placeTarget(c, hour) {
-      const spread = (c.id % 5) - 2;
+      const spread = ((c.id % 5) - 2) * 1.65;
       const home = homeAt((c.id - 1) % Math.max(housesBuilt, 1));
-      if (c.activity === "sleep" || c.activity === "eat") return [home.x + spread * 0.55, home.z + 2.5];
-      if (c.activity === "work" && c.job === "farmer") return [14 + spread * 2.2, 12 + ((c.id % 3) - 1) * 2.4];
-      if (c.activity === "work" && c.job === "builder") return [-22 + spread * 1.1, 8.5 + ((c.id % 3) - 1) * 1.3];
-      if (c.activity === "study" && schoolBuilt) return [9.5 + spread * 0.7, -5.8];
-      if (c.activity === "explore") return [((c.id * 13 + hour * 7) % 38) - 18, ((c.id * 5 + hour * 11) % 30) - 15];
-      return [spread * 1.25, ((c.id % 3) - 1) * 1.25 + 1.5];
+      if (c.activity === "sleep" || c.activity === "eat") return [home.x + spread * 0.45, home.z + 3.4];
+      if (c.activity === "work" && c.job === "farmer") return [22 + spread * 1.8, 15 + ((c.id % 3) - 1) * 3.0];
+      if (c.activity === "work" && (c.job === "builder" || c.job === "craftsman" || c.job === "engineer")) return [-20 + spread * 0.9, -11 + ((c.id % 3) - 1) * 1.8];
+      if (c.activity === "work" && c.job === "doctor") return [-19 + spread * 0.7, 19];
+      if (c.activity === "work" && c.job === "merchant") return [19 + spread * 1.2, -5.5];
+      if (c.activity === "work" && (c.job === "teacher" || c.job === "scientist" || c.job === "researcher")) return [19 + spread * 0.8, schoolBuilt ? -19 : -11];
+      if (c.activity === "study") return [19 + spread * 0.7, -18.5];
+      if (c.activity === "explore") return [((c.id * 17 + hour * 9) % 52) - 26, ((c.id * 11 + hour * 13) % 44) - 20];
+      // Socialize around the Community Plaza
+      const ang = (c.id * 1.15) % (Math.PI * 2);
+      return [Math.cos(ang) * 4.5, Math.sin(ang) * 4.5];
     }
 
-    // Camera state
-    let yaw = 0.72;
-    let pitch = 0.62;
-    let dist = isMobile ? 48 : 42;
-    const lookTarget = new THREE.Vector3(0, 0.8, 0);
-    const desiredTarget = new THREE.Vector3(0, 0.8, 0);
+    // Camera state (Orbit + Pan + Zoom)
+    let yaw = 0.62;
+    let pitch = 0.56;
+    let dist = isMobile ? 64 : 58;
+    let panMode = false;
+    const lookTarget = new THREE.Vector3(0, 1.5, -2);
+    const desiredTarget = new THREE.Vector3(0, 1.5, -2);
     let selectedId = null;
     let following = false;
     let pausedLoop = false;
@@ -339,13 +503,16 @@ window.GenesisWorld3D = (function () {
     let rafId = null;
 
     function resetCamera() {
-      yaw = 0.72;
-      pitch = 0.62;
-      dist = isMobile ? 48 : 42;
+      yaw = 0.62;
+      pitch = 0.56;
+      dist = isMobile ? 64 : 58;
       following = false;
-      desiredTarget.set(0, 0.8, 0);
+      desiredTarget.set(0, 1.5, -2);
       if (callbacks.onFollowChange) callbacks.onFollowChange(false);
     }
+
+    function setPanMode(on) { panMode = Boolean(on); }
+    function zoomBy(f) { dist = Math.max(10, Math.min(135, dist * f)); }
 
     function selectCitizen(id, autoFollow = false) {
       selectedId = id;
@@ -355,27 +522,22 @@ window.GenesisWorld3D = (function () {
       if (callbacks.onSelectCitizen) callbacks.onSelectCitizen(p ? p.data : null, following);
       if (callbacks.onFollowChange) callbacks.onFollowChange(following);
     }
-
-    function setFollow(enabled) {
-      following = Boolean(enabled && selectedId != null && people.has(selectedId));
+    function setFollow(on) {
+      following = Boolean(on && selectedId != null && people.has(selectedId));
       if (callbacks.onFollowChange) callbacks.onFollowChange(following);
     }
 
-    function zoomBy(factor) {
-      dist = Math.max(10, Math.min(92, dist * factor));
-    }
-
-    // Pointer controls (orbit yaw + pitch, pinch zoom, tap to select)
+    // Pointer input (Orbit / Pan / Pinch / Tap to select)
     const touches = new Map();
     const ray = new THREE.Raycaster();
-    let moved = 0;
-    let pinched = false;
     const canvas = renderer.domElement;
-    const pointerGap = () => {
+    let moved = 0, pinched = false;
+    const gap = () => {
       const [a, b] = [...touches.values()];
       return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
     };
 
+    canvas.addEventListener("contextmenu", e => e.preventDefault());
     canvas.addEventListener("pointerdown", ev => {
       if (!touches.size) { moved = 0; pinched = false; }
       touches.set(ev.pointerId, ev);
@@ -386,15 +548,28 @@ window.GenesisWorld3D = (function () {
       if (!old) return;
       if (touches.size === 2) {
         pinched = true;
-        const before = pointerGap();
+        const before = gap();
         touches.set(ev.pointerId, ev);
-        zoomBy(before / Math.max(pointerGap(), 1));
+        zoomBy(before / Math.max(gap(), 1));
         return;
       }
       const dx = ev.clientX - old.clientX;
       const dy = ev.clientY - old.clientY;
-      yaw -= dx * 0.0075;
-      pitch = Math.max(0.24, Math.min(1.32, pitch + dy * 0.0065));
+      const doPan = panMode || ev.buttons === 2 || ev.shiftKey;
+      if (doPan) {
+        following = false;
+        if (callbacks.onFollowChange) callbacks.onFollowChange(false);
+        const panScale = dist * 0.0014;
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const forward = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+        desiredTarget.addScaledVector(right, -dx * panScale);
+        desiredTarget.addScaledVector(forward, -dy * panScale);
+        desiredTarget.x = Math.max(-72, Math.min(72, desiredTarget.x));
+        desiredTarget.z = Math.max(-72, Math.min(72, desiredTarget.z));
+      } else {
+        yaw -= dx * 0.007;
+        pitch = Math.max(0.22, Math.min(1.28, pitch + dy * 0.006));
+      }
       moved += Math.abs(dx) + Math.abs(dy);
       touches.set(ev.pointerId, ev);
     });
@@ -414,7 +589,6 @@ window.GenesisWorld3D = (function () {
       zoomBy(ev.deltaY > 0 ? 1.1 : 0.91);
     }, { passive: false });
 
-    // Resize observer so switching views or rotating Android device stays razor sharp
     function resize() {
       const w = container.clientWidth || innerWidth;
       const h = container.clientHeight || innerHeight;
@@ -435,58 +609,70 @@ window.GenesisWorld3D = (function () {
 
       scene.background = new THREE.Color(sky.bg);
       scene.fog.color.setHex(sky.fog);
-      scene.fog.density = currentDark ? 0.011 : currentSeason === "Autumn" ? 0.010 : 0.0068;
+      scene.fog.density = currentDark ? 0.0065 : currentSeason === "Autumn" ? 0.0052 : 0.0036;
       sun.color.setHex(sky.sun);
       sun.intensity = sky.sunInt;
       hemi.color.setHex(sky.amb);
       hemi.groundColor.setHex(sky.hemiGround);
       hemi.intensity = sky.ambInt;
-      plazaLight.intensity = currentDark ? 2.4 : 0;
-      windowMat.emissiveIntensity = currentDark ? 1.45 : 0.08;
+      plazaLight.intensity = currentDark ? 2.6 : 0;
+      windowMat.emissiveIntensity = currentDark ? 1.5 : 0.08;
       stars.visible = currentDark;
-      groundMat.color.setHex(currentSeason === "Winter" ? 0xcad6e0 : currentSeason === "Autumn" ? 0x616e3b : 0x437a3b);
-      cropMat.color.setHex(currentSeason === "Winter" ? 0x8ea0ab : currentSeason === "Spring" ? 0x7cb84b : 0xcfb847);
+      groundMat.color.setHex(currentSeason === "Winter" ? 0xdbe6ef : currentSeason === "Autumn" ? 0x7b8a47 : 0x5ea84f);
 
-      // Update weather particles
       const showWeather = prefs.weather && (currentSeason === "Autumn" || currentSeason === "Winter" || currentSeason === "Spring");
       weather.visible = showWeather;
-      if (currentSeason === "Autumn") { weatherMat.color.setHex(0x9bc8ff); weatherMat.size = 0.2; weatherMat.opacity = 0.65; }
-      else if (currentSeason === "Winter") { weatherMat.color.setHex(0xffffff); weatherMat.size = 0.32; weatherMat.opacity = 0.8; }
-      else if (currentSeason === "Spring") { weatherMat.color.setHex(0xf7ffd6); weatherMat.size = 0.22; weatherMat.opacity = 0.45; }
+      if (currentSeason === "Autumn") { wMat.color.setHex(0x9bc8ff); wMat.size = 0.24; }
+      else if (currentSeason === "Winter") { wMat.color.setHex(0xffffff); wMat.size = 0.36; }
+      else { wMat.color.setHex(0xfef9c3); wMat.size = 0.24; }
 
+      // Grow cottages dynamically as economy.houses increases
       while (housesBuilt < economyData.houses) {
-        const h = homeAt(housesBuilt++);
-        addBuilding(h.x, h.z, 0xe6d4b5, 0xa84b36, 3.2, false);
+        const idx = housesBuilt++;
+        const h = homeAt(idx);
+        const pal = homePalette[idx % homePalette.length];
+        makeCottage(h.x, h.z, pal[0], pal[1], 3.9, idx);
       }
-      if (communityData && communityData.school && !schoolBuilt) {
-        addBuilding(9.5, -10.5, 0xf0e8d0, 0x2a5c88, 6.2, true);
+      // Grow market stalls as businesses increase
+      const targetStalls = Math.min(6, Math.max(2, (communityData?.businesses?.length || 0)));
+      while (stallsBuilt < targetStalls) addMarketStall(stallsBuilt++);
+
+      // Build School when unlocked
+      if (communityData?.school && !schoolBuilt) {
         schoolBuilt = true;
-        buildingLabels.push({ id: "school", text: "Village School", pos: new THREE.Vector3(9.5, 7.6, -10.5) });
+        buildRealSchool();
+        const sl = buildingLabels.find(b => b.id === "school");
+        if (sl) { sl.text = "Village School"; sl.pos.y = 9.2; }
         syncBuildingLabels();
       }
 
       const alive = worldData.citizens.filter(c => c.stage !== "deceased");
       for (const c of alive) {
-        const isNew = !people.has(c.id);
-        if (isNew) people.set(c.id, makeFigure(c));
-        const p = people.get(c.id);
+        let p = people.get(c.id);
+        let isNew = false;
+        if (!p || p.jobRendered !== (c.job || null)) {
+          const prevPos = p ? p.g.position.clone() : null;
+          if (p) { scene.remove(p.g); labelEls.get(c.id)?.remove(); labelEls.delete(c.id); }
+          p = spawnCitizen(c);
+          people.set(c.id, p);
+          if (prevPos) p.g.position.copy(prevPos);
+          else isNew = true;
+        }
         p.data = c;
         const [tx, tz] = placeTarget(c, t.hour);
         p.target.set(tx, 0, tz);
         if (isNew) p.g.position.set(tx, 0, tz);
-        p.g.scale.setScalar(c.age < 3 ? 0.45 : c.age < 13 ? 0.65 : c.age < 18 ? 0.82 : 1.0);
 
         const el = labelEls.get(c.id);
         const act = activityDisplay(c);
-        el.innerHTML = `${prefs.showActivity ? `<span class="w-dot" style="background:${act.color}"></span>` : ""}<span>${escapeHtml(c.name)}</span>${prefs.showActivity ? `<span style="opacity:.72;font-weight:500">· ${escapeHtml(act.label)}</span>` : ""}`;
+        el.innerHTML = `${prefs.showActivity ? `<span class="w-dot" style="background:${act.color}"></span>` : ""}<span>${escapeHtml(c.name)}</span>${prefs.showActivity ? `<span style="opacity:.68;font-weight:500">· ${escapeHtml(act.label)}</span>` : ""}`;
         el.classList.toggle("selected", c.id === selectedId);
       }
       for (const [id, p] of people) {
         if (!alive.some(c => c.id === id)) {
           scene.remove(p.g);
           people.delete(id);
-          const el = labelEls.get(id);
-          if (el) el.remove();
+          labelEls.get(id)?.remove();
           labelEls.delete(id);
           if (selectedId === id) selectCitizen(null, false);
         }
@@ -501,23 +687,20 @@ window.GenesisWorld3D = (function () {
     }
 
     const projVec = new THREE.Vector3();
-    function projectLabel(el, worldPos, show) {
+    function projectBuilding(el, worldPos, show) {
       if (!show) { el.style.display = "none"; return; }
-      projVec.copy(worldPos);
-      projVec.project(camera);
+      projVec.copy(worldPos).project(camera);
       if (projVec.z < -1 || projVec.z > 1) { el.style.display = "none"; return; }
-      const w = container.clientWidth;
-      const h = container.clientHeight;
-      const sx = (projVec.x * 0.5 + 0.5) * w;
-      const sy = (-projVec.y * 0.5 + 0.5) * h;
-      if (sx < -60 || sx > w + 60 || sy < -30 || sy > h + 30) { el.style.display = "none"; return; }
+      const w = container.clientWidth, h = container.clientHeight;
+      const sx = (projVec.x * 0.5 + 0.5) * w, sy = (-projVec.y * 0.5 + 0.5) * h;
+      if (sx < -80 || sx > w + 80 || sy < -40 || sy > h + 40) { el.style.display = "none"; return; }
       el.style.display = "inline-flex";
       el.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%, -100%)`;
     }
 
     function setPrefs(next) {
       prefs = Object.assign({}, prefs, next);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prefs.highQuality ? 2 : 1.25));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prefs.highQuality ? 2 : 1.35));
       renderer.shadowMap.enabled = prefs.highQuality;
       sun.castShadow = prefs.highQuality;
       weather.visible = prefs.weather && (currentSeason === "Autumn" || currentSeason === "Winter" || currentSeason === "Spring");
@@ -535,61 +718,50 @@ window.GenesisWorld3D = (function () {
       if (pausedLoop) { rafId = null; return; }
       rafId = requestAnimationFrame(animate);
 
-      // Animate citizens smoothly
+      // Animate citizens with rich GenesisCharacters motion
       for (const p of people.values()) {
         const step = p.target.clone().sub(p.g.position);
         step.y = 0;
-        const walking = step.length() > 0.14;
+        const dLeft = step.length();
+        const walking = dLeft > 0.16;
+        const running = walking && (dLeft > 12 || p.data.activity === "explore");
         if (walking) {
           p.g.rotation.y = Math.atan2(step.x, step.z);
-          p.g.position.add(step.clampLength(0, 0.065));
+          p.g.position.add(step.clampLength(0, running ? 0.11 : 0.065));
         }
-        p.legs.forEach((leg, i) => {
-          leg.rotation.x = walking ? Math.sin(ms / 120 + i * Math.PI) * 0.62 : 0;
-        });
-        const a = p.data.activity;
-        p.g.rotation.x = !walking && a === "work" ? Math.abs(Math.sin(ms / 320 + p.data.id)) * 0.28 : 0;
-        p.g.position.y = !walking && a === "socialize" ? Math.abs(Math.sin(ms / 260 + p.data.id)) * 0.11 : 0;
+        if (window.GenesisCharacters) window.GenesisCharacters.animateFigure(p, ms, walking, running);
       }
+
+      // Animate Windmill, Fountain & Water shimmer
+      if (windmillBlades) windmillBlades.rotation.z -= 0.008;
+      fountainJet.scale.y = 0.85 + Math.sin(ms / 180) * 0.2;
+      riverWater.position.y = 0.04 + Math.sin(ms / 950) * 0.025;
+      lakeWater.position.y = 0.05 + Math.sin(ms / 1100) * 0.025;
 
       // Selection ring + Follow target
       const selected = selectedId != null ? people.get(selectedId) : null;
       if (selected) {
         selectRing.visible = true;
-        selectRing.position.x = selected.g.position.x;
-        selectRing.position.z = selected.g.position.z;
-        const pulse = 1 + Math.sin(ms / 300) * 0.12;
+        selectRing.position.set(selected.g.position.x, 0.14, selected.g.position.z);
+        const pulse = 1 + Math.sin(ms / 280) * 0.12;
         selectRing.scale.set(pulse, pulse, 1);
-        if (following) desiredTarget.set(selected.g.position.x, 1.1, selected.g.position.z);
+        if (following) desiredTarget.set(selected.g.position.x, 1.5, selected.g.position.z);
       } else {
         selectRing.visible = false;
       }
-      lookTarget.lerp(desiredTarget, 0.08);
+      lookTarget.lerp(desiredTarget, 0.09);
 
-      // Gentle water shimmer & lantern flicker
-      waterMat.emissive.setHex(currentDark ? 0x0b2240 : 0x000000);
-      waterMesh.position.y = 0.04 + Math.sin(ms / 900) * 0.02;
-      if (currentDark) {
-        plazaLight.intensity = 2.2 + Math.sin(ms / 240) * 0.25;
-        lanternGlass.rotation.y = ms / 1400;
-      }
-
-      // Animate weather particles
       if (weather.visible) {
         const pos = weather.geometry.attributes.position;
-        const fallSpeed = currentSeason === "Autumn" ? 0.36 : currentSeason === "Winter" ? 0.09 : 0.04;
-        const drift = currentSeason === "Autumn" ? 0.06 : 0.025;
+        const sp = currentSeason === "Autumn" ? 0.36 : currentSeason === "Winter" ? 0.1 : 0.045;
         for (let i = 0; i < pos.count; i++) {
-          let y = pos.getY(i) - fallSpeed;
-          let x = pos.getX(i) + Math.sin(ms / 1500 + i) * drift;
-          if (y < 0) y = 34;
-          if (x > 41) x = -41;
-          pos.setXY(i, x, y);
+          let y = pos.getY(i) - sp;
+          if (y < 0) y = 44;
+          pos.setY(i, y);
         }
         pos.needsUpdate = true;
       }
 
-      // Orbit camera position from yaw / pitch / dist
       camera.position.set(
         lookTarget.x + Math.sin(yaw) * Math.cos(pitch) * dist,
         lookTarget.y + Math.sin(pitch) * dist,
@@ -598,19 +770,19 @@ window.GenesisWorld3D = (function () {
       camera.lookAt(lookTarget);
       renderer.render(scene, camera);
 
-      // Project citizen labels with lightweight screen-space de-overlapping
-      const w = container.clientWidth;
-      const h = container.clientHeight;
+      // LOD projected citizen labels with de-overlapping
+      const w = container.clientWidth, h = container.clientHeight;
       const projected = [];
       for (const [id, p] of people) {
         const el = labelEls.get(id);
         if (!el) continue;
         if (!prefs.showCitizenLabels) { el.style.display = "none"; continue; }
-        const headY = 2.6 * p.g.scale.y;
+        const camDist = camera.position.distanceTo(p.g.position);
+        if (camDist > 125 && id !== selectedId) { el.style.display = "none"; continue; }
+        const headY = 2.95 * (p.baseScale || 1);
         projVec.set(p.g.position.x, p.g.position.y + headY, p.g.position.z).project(camera);
         if (projVec.z < -1 || projVec.z > 1) { el.style.display = "none"; continue; }
-        const sx = (projVec.x * 0.5 + 0.5) * w;
-        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        const sx = (projVec.x * 0.5 + 0.5) * w, sy = (-projVec.y * 0.5 + 0.5) * h;
         if (sx < -60 || sx > w + 60 || sy < -30 || sy > h + 30) { el.style.display = "none"; continue; }
         projected.push({ el, sx, sy, selected: id === selectedId });
       }
@@ -618,10 +790,10 @@ window.GenesisWorld3D = (function () {
       const placed = [];
       for (const item of projected) {
         let y = item.sy;
-        for (let tries = 0; tries < 6; tries++) {
-          const hit = placed.find(o => Math.abs(o.x - item.sx) < 92 && Math.abs(o.y - y) < 24);
+        for (let tries = 0; tries < 7; tries++) {
+          const hit = placed.find(o => Math.abs(o.x - item.sx) < 96 && Math.abs(o.y - y) < 25);
           if (!hit) break;
-          y = hit.y - 25;
+          y = hit.y - 26;
         }
         placed.push({ x: item.sx, y });
         item.el.style.display = "inline-flex";
@@ -629,21 +801,13 @@ window.GenesisWorld3D = (function () {
       }
       for (const b of buildingLabels) {
         const el = buildingLabelEls.get(b.id);
-        if (el) projectLabel(el, b.pos, prefs.showBuildingLabels);
+        if (el) projectBuilding(el, b.pos, prefs.showBuildingLabels);
       }
     }
 
     rafId = requestAnimationFrame(animate);
 
-    return {
-      updateState,
-      selectCitizen,
-      setFollow,
-      zoomBy,
-      resetCamera,
-      setPrefs,
-      setActive,
-    };
+    return { updateState, selectCitizen, setFollow, setPanMode, zoomBy, resetCamera, setPrefs, setActive };
   }
 
   return { create, activityDisplay };

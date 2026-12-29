@@ -1,4 +1,4 @@
-# GENESIS: Phases 1-3
+# GENESIS: Phases 1-4
 
 ## Architecture
 React/R3F (Phase 7-8) -> `api.py` (FastAPI) -> `engine.py` (loop + SQLite) -> `models.py` (brain), `clock.py` (time).
@@ -30,4 +30,8 @@ GET /world, POST /control (header `X-Admin-Token`, body `{"paused": true}`).
   into long-term (max 200 per citizen). `GET /citizens/{id}/memories`. LLM provider not added yet.
 - Phase 3: affection and trust grow from talks; partner then marriage (90+ days later) need both
   to agree; adults only, not parent/child/sibling. `GET /relationships`, `GET /events`. No breakups yet.
-- Next: 4 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.
+- Phase 4: married couples may have children (270 days, max 4, capacity 50), inherited traits,
+  life stages, study, old-age death (`World(mortality=False)` turns it off). `GET /family`.
+- All children of the founders are siblings, so generation 3 needs unrelated newcomers:
+  `POST /citizens` `{"name": "Selvi", "gender": "female"}` with the founder token.
+- Relatives up to first cousins and grandparents can never pair. Next: 5 relationships, 4 generations, 5 economy, 6 society, 7 3D, 8 dashboard.

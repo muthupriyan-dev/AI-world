@@ -7,6 +7,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, fields
 
 import clock
+import family
 import memory
 import relationships
 from models import TRAITS, Citizen, tick
@@ -28,13 +29,18 @@ COLS = [f.name for f in fields(Citizen)]
 
 class World:
     def __init__(self, path: str = "genesis.db", seed: int = 42,
-                 now: float | None = None):
+                 now: float | None = None, mortality: bool = True):
+        self.mortality = mortality
         self.path = path
         now = time.time() if now is None else now
         with self._db() as db:
-            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA).split(";"):
+            for statement in (SCHEMA + memory.SCHEMA + ";" + relationships.SCHEMA + ";" + family.SCHEMA).split(";"):
                 if statement.strip():
                     db.execute(statement)
+            have = {r["name"] for r in db.execute("PRAGMA table_info(citizens)")}
+            for col, kind in (("education", "REAL DEFAULT 0"), ("death_day", "INTEGER")):
+                if col not in have:  # upgrade an older world without losing it
+                    db.execute(f"ALTER TABLE citizens ADD COLUMN {col} {kind}")
             if db.execute("SELECT 1 FROM world").fetchone():
                 return
             db.execute("INSERT INTO world VALUES(1,?,0,1,0,0,?)", (now, seed))
@@ -85,10 +91,13 @@ class World:
                 return 0
             people = self._citizens(db)
             for hour in range(start, end):
-                for c in people:
-                    tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"))
-                self._socialize(db, people, hour, w["seed"])
+                day = hour // 24
+                alive = [c for c in people if c.death_day is None]
+                for c in alive:
+                    tick(c, hour % 24, random.Random(f"{w['seed']}:{hour}:{c.id}"), c.age(day))
+                self._socialize(db, [c for c in alive if c.age(day) >= 3], hour, w["seed"])
                 if hour % 24 == 23:
+                    family.daily(db, people, hour, w["seed"], self.mortality)
                     relationships.daily(db, people, hour, w["seed"])
                     for c in people:
                         memory.consolidate(db, c.id, hour)
@@ -126,6 +135,31 @@ class World:
             return [dict(r) for r in db.execute(
                 "SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))]
 
+    def add_newcomer(self, name: str, gender: str) -> int:
+        """Founder action: an unrelated adult arrives."""
+        if gender not in ("female", "male") or not name.strip():
+            raise ValueError("name and gender (female/male) required")
+        with self._db() as db:
+            hour = db.execute("SELECT processed_hour FROM world").fetchone()[0]
+            cid = db.execute("SELECT MAX(id) FROM citizens").fetchone()[0] + 1
+            rng = random.Random(f"newcomer:{cid}")
+            traits = {k: round(rng.uniform(0.2, 0.9), 2) for k in TRAITS}
+            self._save(db, Citizen(cid, name.strip(), gender, hour // 24 - 20 * 365, 1, traits))
+            db.execute("INSERT INTO events(hour,kind,detail) VALUES(?,'arrival',?)",
+                       (hour, f"{name.strip()} arrived"))
+            return cid
+
+    def family_tree(self) -> list[dict]:
+        with self._db() as db:
+            people = self._citizens(db)
+            bonds = db.execute("SELECT * FROM relationships WHERE bond IS NOT NULL").fetchall()
+        return [{"id": c.id, "name": c.name, "generation": c.generation,
+                 "parents": [p for p in (c.parent_a, c.parent_b) if p],
+                 "children": [k.id for k in people if c.id in (k.parent_a, k.parent_b)],
+                 "partners": [{"id": r["a_id"] + r["b_id"] - c.id, "bond": r["bond"]}
+                              for r in bonds if c.id in (r["a_id"], r["b_id"])]}
+                for c in people]
+
     def control(self, paused: bool | None = None, speed: float | None = None,
                 now: float | None = None) -> None:
         if speed is not None and not 0 < speed <= 1000:
@@ -145,5 +179,5 @@ class World:
             hour = w["processed_hour"]
             return {"time": clock.calendar(hour), "paused": bool(w["paused"]),
                     "speed": w["speed"],
-                    "citizens": [asdict(c) | {"age": c.age(hour // 24)}
+                    "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24)}
                                  for c in self._citizens(db)]}

@@ -14,11 +14,16 @@ def compatibility(a, b) -> float:
     return 1 - sum(abs(a.traits[k] - b.traits[k]) for k in a.traits) / len(a.traits)
 
 
-def related(a, b) -> bool:
-    """Parent/child or siblings. Extend with grandparents and cousins in Phase 4."""
-    pa = {a.parent_a, a.parent_b} - {None}
-    pb = {b.parent_a, b.parent_b} - {None}
-    return a.id in pb or b.id in pa or bool(pa & pb)
+def related(a, b, by_id) -> bool:
+    """Blocks parents, grandparents, siblings, aunts/uncles and first cousins."""
+    def parents(c):
+        return [by_id[p] for p in (c.parent_a, c.parent_b) if p]
+
+    def line(c):  # self, parents, grandparents
+        ps = parents(c)
+        return {c.id} | {p.id for p in ps} | {g.id for p in ps for g in parents(p)}
+
+    return bool(line(a) & line(b))
 
 
 def stage(r) -> str:
@@ -73,7 +78,7 @@ def daily(db, people, hour: int, seed: int) -> None:
     day = hour // 24
     for row in db.execute("SELECT * FROM relationships ORDER BY a_id, b_id").fetchall():
         a, b = by_id[row["a_id"]], by_id[row["b_id"]]
-        if related(a, b) or min(a.age(day), b.age(day)) < ADULT:
+        if a.death_day is not None or b.death_day is not None or related(a, b, by_id) or min(a.age(day), b.age(day)) < ADULT:
             continue
         rng = random.Random(f"{seed}:{hour}:{a.id}:{b.id}:bond")
         fit = compatibility(a, b)

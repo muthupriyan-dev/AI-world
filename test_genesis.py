@@ -79,6 +79,28 @@ class GenesisTest(unittest.TestCase):
                 rel.daily(db, w._citizens(db), hour, 42)
         self.assertIsNone(w.relationships()[0]["bond"])
 
+    def test_births_inherit_and_siblings_never_pair(self):
+        w = World(self.path, now=0, mortality=False)
+        self.run_all(w, 8 * WEEK)
+        kids = [c for c in w.state()["citizens"] if c["parent_a"]]
+        self.assertTrue(kids)
+        self.assertTrue(all(k["generation"] == 2 and k["activity"] != "work"
+                            for k in kids if k["age"] < 18))
+        ids = {k["id"] for k in kids}
+        self.assertFalse([r for r in w.relationships()
+                          if r["bond"] and {r["a_id"], r["b_id"]} <= ids])
+
+    def test_relatives_blocked(self):
+        from models import Citizen
+        from relationships import related
+        def c(i, a=None, b=None):
+            return Citizen(i, "x", "male", 0, 1, {}, a, b)
+        people = {p.id: p for p in (c(1), c(2), c(3, 1, 2), c(4, 1, 2), c(5),
+                                    c(6, 3, 5), c(7, 4, 5), c(8))}
+        for x, y in ((3, 4), (1, 6), (4, 6), (6, 7)):
+            self.assertTrue(related(people[x], people[y], people), (x, y))
+        self.assertFalse(related(people[6], people[8], people))
+
     def test_bad_speed_rejected(self):
         with self.assertRaises(ValueError):
             World(self.path, now=0).control(speed=0)

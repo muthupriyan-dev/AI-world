@@ -58,10 +58,30 @@ def get_events() -> list[dict]:
     return world.events()
 
 
+def founder(token: str) -> None:
+    expected = os.getenv("GENESIS_ADMIN_TOKEN", "")
+    if not expected or not secrets.compare_digest(token.encode(), expected.encode()):
+        raise HTTPException(401, "founder token required")
+
+
+class Newcomer(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    gender: str = Field(pattern="^(female|male)$")
+
+
+@app.post("/citizens")
+def add_citizen(body: Newcomer, x_admin_token: str = Header("")) -> dict:
+    founder(x_admin_token)
+    return {"id": world.add_newcomer(body.name, body.gender)}
+
+
+@app.get("/family")
+def get_family() -> list[dict]:
+    return world.family_tree()
+
+
 @app.post("/control")
 def control(body: Control, x_admin_token: str = Header("")) -> dict:
-    token = os.getenv("GENESIS_ADMIN_TOKEN", "")
-    if not token or not secrets.compare_digest(x_admin_token.encode(), token.encode()):
-        raise HTTPException(401, "founder token required")
+    founder(x_admin_token)
     world.control(body.paused, body.speed)
     return world.state()

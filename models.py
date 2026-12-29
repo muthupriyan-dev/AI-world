@@ -22,9 +22,22 @@ class Citizen:
     health: float = 100.0
     happiness: float = 70.0
     activity: str = "idle"
+    education: float = 0.0
+    death_day: int | None = None
 
     def age(self, day: int) -> int:
-        return (day - self.birth_day) // 365
+        end = day if self.death_day is None else self.death_day
+        return (end - self.birth_day) // 365
+
+    def stage(self, day: int) -> str:
+        if self.death_day is not None:
+            return "deceased"
+        age = self.age(day)
+        for limit, name in ((3, "infant"), (13, "child"), (18, "teenager"),
+                            (30, "young adult"), (60, "adult")):
+            if age < limit:
+                return name
+        return "elder"
 
 
 def clamp(v: float) -> float:
@@ -37,7 +50,7 @@ def routine(c: Citizen) -> tuple[int, int]:
             21 + round(2 * c.traits["curiosity"]))
 
 
-def decide(c: Citizen, hod: int, rng: random.Random) -> str:
+def decide(c: Citizen, hod: int, rng: random.Random, age: int = 20) -> str:
     t = c.traits
     wake, bed = routine(c)
     night = hod < wake or hod >= bed
@@ -50,12 +63,18 @@ def decide(c: Citizen, hod: int, rng: random.Random) -> str:
         "create": 0 if night else 15 + 50 * t["creativity"],
         "work": 0 if night else 20 + 50 * t["ambition"],
     }
+    if age < 18:  # no jobs for children
+        del scores["work"]
+        if age >= 5 and not night:
+            scores["study"] = 40 + 40 * t["curiosity"]
+        if age < 3:
+            scores = {k: scores[k] for k in ("sleep", "eat")}
     return max(scores, key=lambda a: scores[a] + rng.uniform(0, 15))
 
 
-def tick(c: Citizen, hod: int, rng: random.Random) -> None:
+def tick(c: Citizen, hod: int, rng: random.Random, age: int = 20) -> None:
     """Advance one citizen by one sim hour."""
-    c.activity = decide(c, hod, rng)
+    c.activity = decide(c, hod, rng, age)
     c.hunger = clamp(c.hunger + 4)
     c.energy = clamp(c.energy - 4)
     c.social = clamp(c.social + 3)
@@ -65,6 +84,8 @@ def tick(c: Citizen, hod: int, rng: random.Random) -> None:
         c.hunger = clamp(c.hunger - 45)
     elif c.activity == "socialize":
         c.social = clamp(c.social - 30)
+    elif c.activity == "study":
+        c.education = clamp(c.education + 0.005 * (1 + c.traits["intelligence"]))
     stressed = c.hunger > 85 or c.energy < 15
     c.health = clamp(c.health + (-1 if stressed else 0.5))
     mood = (c.energy + (100 - c.hunger) + (100 - c.social)) / 3

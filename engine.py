@@ -161,7 +161,10 @@ class World:
             free = [b for b in people
                     if b.id != a.id and b.id not in busy and b.activity in AVAILABLE]
             if free:
-                b = rng.choice(free)
+                # own choice: closer people and partners are more likely, strangers still possible
+                close = {(r["a_id"] + r["b_id"] - a.id): 1 + r["affection"] / 10 + (10 if r["bond"] in ("partner", "married") else 0)
+                         for r in db.execute("SELECT * FROM relationships WHERE a_id=? OR b_id=?", (a.id, a.id))}
+                b = rng.choices(free, [close.get(c.id, 1) for c in free])[0]
                 memory.converse(db, a, b, hour, rng, eco)
                 busy |= {a.id, b.id}
 

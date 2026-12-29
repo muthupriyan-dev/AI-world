@@ -82,6 +82,11 @@ def daily(db, people, hour: int, seed: int) -> None:
             continue
         rng = random.Random(f"{seed}:{hour}:{a.id}:{b.id}:bond")
         fit = compatibility(a, b)
+        if row["bond"] in ("partner", "married") and (row["affection"] < 30 or row["trust"] < 25):
+            db.execute("UPDATE relationships SET bond=NULL, since_hour=? WHERE a_id=? AND b_id=?",
+                       (hour, a.id, b.id))
+            _log(db, hour, "separated", f"{a.name} and {b.name} separated")
+            continue
         if row["bond"] is None:
             ready = (row["affection"] >= 65 and row["trust"] >= 55
                      and not _married(db, a.id) and not _married(db, b.id))

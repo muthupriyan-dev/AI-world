@@ -160,165 +160,84 @@ def _emotion_for(c, mood: int, category: str) -> str:
     return "calm"
 
 
-def _build_turns(a, b, hour: int, topic: str, category: str, mood: int, rel, eco, prior_talks: int, rng: random.Random) -> list[tuple[int, str, str]]:
-    """Build 3-5 context-aware spoken Tamil dialogue turns."""
+DOING_TA = {"eat": "சாப்பிட்டுட்டு இருக்கேன்", "explore": "ஊரைச் சுத்திப் பார்த்துட்டு இருக்கேன்",
+            "create": "புதுசா ஒண்ணு செஞ்சுட்டு இருக்கேன்"}
+
+
+def _state_line(c) -> str:
+    """How the citizen really is right now."""
+    if c.health < 40:
+        return "உடம்பு அவ்வளவா சரியில்ல."
+    if c.hunger > 55:
+        return "கொஞ்சம் பசியா இருக்கு."
+    if c.energy < 35:
+        return "ரொம்பச் சோர்வா இருக்கு."
+    if c.happiness >= 75:
+        return "ரொம்பச் சந்தோஷமா இருக்கேன்."
+    return "நல்லாத்தான் இருக்கேன்."
+
+
+def _build_turns(a, b, hour: int, mood: int, category: str, rel, eco, last, said: set,
+                 rng: random.Random) -> list[tuple[int, str, str]]:
+    """Question/answer exchanges. Every statement comes from stored state."""
     na, nb = ta_name(a.name), ta_name(b.name)
-    hod = hour % 24
-    day = hour // 24
-    season = ("Spring", "Summer", "Autumn", "Winter")[(day % 365) * 4 // 365]
-    season_ta = SEASON_TA[season]
-    pod = _part_of_day(hour)
-    job_a = JOB_TA.get(a.job, "தினசரிப் பணிகள்")
-    job_b = JOB_TA.get(b.job, "தினசரிப் பணிகள்")
-    place_a = JOB_PLACE_TA.get(a.job, "ஊர் மைதானத்திற்கு")
-    place_b = JOB_PLACE_TA.get(b.job, "தோட்டத்திற்கு")
-    food_val = round(eco["food"]) if eco else 100
-    low_food = eco is not None and food_val < 20 * max(1, (eco.get("pop", 2)))
-    skill_a = round(a.skills.get(a.job, 0)) if a.job else 0
+    bond = (rel or {}).get("bond")
+    turns = []
 
-    emo_a = _emotion_for(a, mood, category)
-    emo_b = _emotion_for(b, mood, category)
+    def pick(*options):  # prefer a line this pair has not used recently
+        fresh = [o for o in options if o not in said]
+        return rng.choice(fresh or list(options))
 
-    # Opening greeting tailored by relationship & time of day
-    if category == "disagreement":
-        openings = [
-            f"{nb}, நாம கொஞ்சம் வெளிப்படையா பேசணும். {TOPIC_TA.get(topic, 'இந்த விஷயம்')} பத்தி எனக்கு வேற கருத்து இருக்கு.",
-            f"இப்போ என்னால இத அப்படியே விட்டுட்டுப் போக முடியல {nb}. நாம எடுத்த முடிவு சரியில்லன்னு தோணுது.",
-            f"{nb}, உன்னோட அணுகுமுறையில எனக்கு ஒரு சின்ன வருத்தம் இருக்கு. கொஞ்சம் கேட்கிறியா?",
-        ]
-        replies = [
-            f"{na}, நானும் அதத்தான் யோசிச்சிட்டு இருந்தேன். ஆனா என் பக்கமும் நியாயம் இருக்குல்ல?",
-            f"நீ கோபமா பேசற மாதிரி இருக்கு {na}. நான் வேணும்னே அப்படி செய்யல, சூழ்நிலை அப்படி ஆகிடுச்சு.",
-            f"எனக்கு புரியுது, ஆனா உடனே என் மேல தப்பு சொல்றது சரியில்ல {na}.",
-        ]
-        follow_a = [
-            f"சரி, நம்ம ரெண்டு பேருக்கும் இடையில புரிதல் குறைஞ்சிருச்சு போல. அப்புறம் அமைதியா பேசுவோம்." if a.traits["patience"] >= 0.5 else f"இப்போ பேசிப் பயனில்லை {nb}. கொஞ்ச நேரம் கழிச்சு பார்க்கலாம்.",
-            f"நாம ரெண்டு பேரும் ஒரே ஊர்ல தான் வாழறோம். பொறுமையா யோசிச்சுப் பார்.",
-        ]
-        follow_b = [
-            f"சரி {na}, நானும் இதைப் பத்தி மறுபடியும் யோசிச்சுப் பார்க்கிறேன்.",
-            f"அமைதியான மனதோட அடுத்த தடவை சந்திக்கும்போது பேசுவோம்.",
-        ]
-        turns = [
-            (a.id, rng.choice(openings), "tense"),
-            (b.id, rng.choice(replies), "tense"),
-            (a.id, rng.choice(follow_a), "calm" if a.traits["patience"] > 0.65 else "tense"),
-            (b.id, rng.choice(follow_b), "calm"),
-        ]
+    def say(who, text, emotion):
+        turns.append((who.id, text, emotion))
+
+    if last and last["mood"] < 0 and mood > 0:  # make up after a quarrel
+        say(a, pick(f"{nb}, போன தடவை நமக்குள்ள கொஞ்சம் மனஸ்தாபம் ஆயிடுச்சு. மனசுல வச்சுக்காத.",
+                    f"{nb}, அன்னிக்கு நான் பேசினது உனக்கு வருத்தமா இருந்திருந்தா மன்னிச்சிடு."), "warm")
+        say(b, pick("பரவாயில்ல, நானும் கொஞ்சம் அவசரப்பட்டுட்டேன்.",
+                    "நீயே வந்து பேசினது சந்தோஷம். அதை விட்டுடலாம்."), "warm")
+    else:
+        hello = {"married": "என் அன்பே", "partner": "என் அன்பே"}.get(bond)
+        call = f"{hello}, " if hello else f"{nb}, "
+        say(a, pick(call + "எப்படி இருக்க?", call + "இன்னிக்கு எப்படிப் போகுது?",
+                    call + "உடம்பும் மனசும் எப்படி இருக்கு?"), _emotion_for(a, mood, category))
+        say(b, f"{_state_line(b)} {pick('நீ எப்படி இருக்க?', 'உன் பக்கம் எப்படி?')}",
+            _emotion_for(b, mood, category))
+        say(a, _state_line(a), _emotion_for(a, mood, category))
+
+    if mood < 0:
+        say(a, pick(f"{nb}, ஒரு விஷயத்துல எனக்கு உன் கருத்தோட ஒத்துப்போக முடியல.",
+                    f"{nb}, நீ சொல்றத என்னால ஏத்துக்க முடியல."), "tense")
+        say(b, pick("என் பக்கத்தையும் கொஞ்சம் கேட்டுட்டுப் பேசு.",
+                    "எல்லாரும் ஒரே மாதிரி யோசிக்கணும்னு இல்லையே."), "tense")
+        say(a, "சரி, அமைதியா யோசிச்சிட்டு அப்புறம் பேசலாம்." if a.traits["patience"] >= 0.5
+            else "இப்போ இதைப் பத்திப் பேச எனக்கு மனசில்ல.", "tense")
         return turns
+
+    if eco and eco.get("food", 0) < 10 * eco.get("pop", 2):
+        say(a, "ஊர்ல உணவு இருப்பு குறைஞ்சிட்டு வருது. கவலையா இருக்கு.", "worried")
+        say(b, "ஆமா, உணவை வீணாக்காம பாத்துக்கணும்.", "focused")
+    elif b.job:
+        work = JOB_TA.get(b.job, "வேலை")
+        say(a, pick(f"உன் {work} எப்படிப் போகுது?", f"{work} பக்கம் என்ன விசேஷம்?"), "calm")
+        skill = b.skills.get(b.job, 0)
+        say(b, "இப்போ நல்லாக் கைவந்துடுச்சு." if skill >= 50
+            else "இன்னும் கத்துக்கிட்டுத்தான் இருக்கேன்.", "focused")
+    else:
+        say(a, pick("இப்போ என்ன பண்ணிட்டு இருக்க?", "இன்னிக்கு எப்படிப் பொழுது போகுது?"), "calm")
+        say(b, DOING_TA.get(b.activity, "பெருசா ஒண்ணும் இல்ல, சும்மா பேசலாம்னு இருக்கேன்") + ".", "calm")
 
     if category == "family":
-        bond = (rel or {}).get("bond")
-        if bond in ("married", "partner"):
-            greetings = [
-                f"வணக்கம் {nb}! இந்த {pod} நேரம் உன்னோட பேசுறது ரொம்ப நிம்மதியா இருக்கு.",
-                f"எப்படி இருக்க {nb}? இன்று {season_ta} காற்று ரொம்ப இதமா வீசுது இல்லையா?",
-                f"{nb}, வேலை எல்லாம் எப்படிப் போகுது? சோர்வா தெரியற மாதிரி இருக்கு.",
-            ]
-        else:
-            greetings = [
-                f"அன்பான {nb}, இன்று எப்படிப் போகுது உனக்கு?",
-                f"நம் குடும்பம் நல்லபடியா வளர்ந்து வரது பார்த்தா ரொம்ப சந்தோஷமா இருக்கு {nb}!",
-            ]
-        mood_line_b = (
-            f"நான் நல்லா இருக்கேன் {na}. இப்போ {place_b} போலாம்னு நினைக்கிறேன்."
-            if b.energy >= 40
-            else f"கொஞ்சம் சோர்வா இருக்கு {na}, ஆனா உன்னப் பார்த்ததும் மனசு லேசாயிடுச்சு."
-        )
-        food_line = (
-            f"நம்ம ஊர்ல உணவு கொஞ்சம் குறைவா இருக்கு ({food_val}). இன்னைக்கு கவனமா திட்டமிடணும்."
-            if low_food
-            else f"வீடும் குடும்பமும் பாதுகாப்பா இருக்கு. சேர்ந்து சமைச்சு சாப்பிடலாம்."
-        )
-        closing_b = rng.choice([
-            f"சரி {na}, நானும் உன்னுடன் வரேன். சேர்ந்திருந்தா எல்லா வேலையும் எளிதா முடிஞ்சிடும்.",
-            f"ரொம்ப நன்றி {na}! இந்த மாதிரி பேச்சுதான் நமக்குப் பெரிய பலம்.",
-            f"கண்டிப்பா! {pod} நேரத்துல மறுபடியும் ஊர் மைதானத்தில் சந்திப்போம்.",
-        ])
-        turns = [
-            (a.id, rng.choice(greetings), emo_a),
-            (b.id, mood_line_b, emo_b),
-            (a.id, food_line, "warm"),
-            (b.id, closing_b, "happy"),
-        ]
-        return turns
-
-    if category == "work":
-        open_lines = [
-            f"வணக்கம் {nb}! நான் இன்னைக்கு {job_a} பக்கம் கவனம் செலுத்திட்டிருக்கேன். உனக்கு எப்படிப் போகுது?",
-            f"{nb}, {season_ta} நேரத்துல {job_a} வேலை கொஞ்சம் அதிகமாயிடுச்சு. உன்னோட {job_b} எப்படி இருக்கு?",
-            f"காலை வணக்கம் {nb}! என் திறன் இப்போ {skill_a}% அளவுக்கு வளர்ந்திருக்குன்னு நினைக்கிறேன்." if hod < 12 and a.job else f"{nb}, நம்ம ஊர் முன்னேற்றத்துக்கு இன்னும் என்ன பண்ணலாம்?",
-        ]
-        reply_b = [
-            f"நல்ல முயற்சி {na}! நானும் {job_b} பண்ணிட்டு தான் இருக்கேன். எல்லாரும் சேர்ந்தா ஊர் வேகமா வளரும்.",
-            f"ஆமா {na}, இந்த {season_ta} நேரத்துல வேலை கொஞ்சம் சவாலா இருக்கு. ஆனா தொடர்ந்து கத்துக்கிட்டா எளிதாகும்.",
-            f"நானும் {place_b} போற வழியில தான் இருந்தேன் {na}. {job_b} விஷயமா நிறைய திட்டம் வச்சிருக்கேன்.",
-        ]
-        idea_a = (
-            f"உணவு இருப்பு {food_val} தான் இருக்கு. விவசாயத்துக்கு அதிக ஆதரவு கொடுக்கணும்!"
-            if low_food
-            else (
-                f"எனக்கு புதிய வழிகள்ல யோசிச்சு வேலை செய்யறது பிடிக்கும். இன்னும் சில திறன்களை வளர்த்துக்கப் போறேன்."
-                if a.traits["creativity"] >= 0.55 or a.traits["intelligence"] >= 0.55
-                else f"நேரத்துக்கு முடிச்சு அடுத்த பணியை தொடங்கலாம்னு இருக்கேன்."
-            )
-        )
-        reply_b2 = rng.choice([
-            f"அருமையான யோசனை {na}! அடுத்த சந்திப்புல இன்னும் விரிவா பேசலாம்.",
-            f"சரி {na}, நானும் உன்னுடன் இணைஞ்சு உதவி செய்யத் தயார்.",
-            f"நிச்சயமா! தொடர்ந்து நல்லா முயற்சி பண்ணுவோம்.",
-        ])
-        turns = [
-            (a.id, rng.choice(open_lines), "focused"),
-            (b.id, rng.choice(reply_b), emo_b),
-            (a.id, idea_a, "focused" if a.traits["ambition"] >= 0.5 else "calm"),
-            (b.id, reply_b2, "happy"),
-        ]
-        if a.traits["extroversion"] > 0.65 and rng.random() < 0.5:
-            turns.append((a.id, f"நல்லது {nb}, உன்னோட பேசினதும் புது உற்சாகம் வந்திடுச்சு!", "happy"))
-        return turns
-
-    # Friends / General natural spoken Tamil
-    if prior_talks > 5:
-        openings = [
-            f"வணக்கம் {nb}! மறுபடியும் உன்னப் பார்க்கிறது ரொம்ப சந்தோஷமா இருக்கு. இன்று எப்படி இருக்கிறாய்?",
-            f"அட {nb}! இந்த {pod} நேரத்துல உன்னோடு பேசணும்னுதான் நினைச்சேன். எல்லாம் நல்லா இருக்கா?",
-            f"{nb}, நாம ஏற்கனவே நிறைய தடவை பேசியிருக்கோம். இன்று {season_ta} வானிலை ரொம்ப அழகா இருக்கு இல்லையா?",
-        ]
+        say(a, pick("நம்ம குடும்பம் ஒண்ணா இருக்கிறதே எனக்குப் பெரிய பலம்.",
+                    "எது வந்தாலும் நான் உன் கூட இருக்கேன்."), "warm")
+        say(b, pick("எனக்கும் அப்படித்தான் தோணுது.", "அதைக் கேட்கவே நிம்மதியா இருக்கு."), "warm")
+    elif (rel or {}).get("affection", 0) >= 30:
+        say(a, pick("உன்கிட்ட பேசினா மனசு லேசாயிடுது.", "நீ நல்ல நண்பன்னு எனக்குத் தெரியும்."
+                    if b.gender == "male" else "நீ நல்ல தோழின்னு எனக்குத் தெரியும்."), "happy")
+        say(b, pick("நானும் அதையே நினைச்சேன்.", "அப்போ அடிக்கடி பேசலாம்."), "happy")
     else:
-        openings = [
-            f"வணக்கம் {nb}! இன்று எப்படி இருக்கிறாய்?",
-            f"நல்ல {pod} {nb}! நீ இந்தப் பக்கம் வந்திருக்கிறாய், எல்லாம் நலமா?",
-            f"வணக்கம் {nb}, கொஞ்ச நேரம் நின்று பேசலாமா? ஊர்ல புதுசு புதுசா விஷயங்கள் நடக்குது.",
-        ]
-
-    replies_mid = [
-        f"நான் நன்றாக இருக்கிறேன் {na}! இன்று {place_b} செல்லலாம் என்று நினைக்கிறேன்.",
-        f"நல்லா இருக்கேன் {na}, கொஞ்சம் பசியா இருக்கு; சீக்கிரம் சாப்பிடப் போகணும்." if b.hunger > 55 else f"எல்லாம் நலம் {na}! இன்று மனசு ரொம்ப அமைதியா இருக்கு.",
-        f"இன்று கொஞ்சம் வேகமா நாள் போகுது {na}. ஆனா உன்னோட பேசறதுக்கு நேரம் கிடைச்சது நல்லா இருக்கு.",
-    ]
-
-    topic_lines = {
-        "the land around them": f"இந்த {season_ta} காலத்துல ஆற்றங்கரையும் தோட்டமும் பசுமையா இருக்குல்ல {nb}? நடந்து போகவே பிடிக்குது.",
-        "new ideas": f"நம்ம ஊரை இன்னும் அழகாக்க எனக்கு சில புதிய யோசனைகள் இருக்கு {nb}. எல்லாரும் சேர்ந்து செஞ்சா நல்லா இருக்கும்.",
-        "future plans": f"எதிர்காலத்துல நம்ம சமூகத்தில் இன்னும் நிறைய வீடுகளும் பள்ளிக்கூடமும் வளரும்னு எனக்கு நம்பிக்கை இருக்கு.",
-        "each other's wellbeing": f"நீ நல்லா சாப்பிட்டு ஓய்வெடுக்க மறந்துடாத {nb}. உடல் நலம்தான் எல்லாத்துக்கும் முக்கியம்.",
-    }
-    line_a2 = topic_lines.get(topic, f"இன்று உன்னுடன் பேசுவது ரொம்ப நல்ல அனுபவமா இருக்கு {nb}.")
-    closing_b = rng.choice([
-        f"நானும் உன்னுடன் வருகிறேன் {na}. அங்கே நிறைய வேலை இருக்கிறது!",
-        f"கண்டிப்பா {na}, நீ சொல்றது ரொம்ப சரி. அப்புறம் மறுபடியும் சந்திப்போம்!",
-        f"ஆமா {na}, நம்ம ஊர்ல இப்படி ஒற்றுமையா இருப்பதுதான் பெருமை.",
-        f"சரி {na}, நல்லா பாத்துக்கோ. அடுத்த {pod} நேரத்துல பேசலாம்!",
-    ])
-    turns = [
-        (a.id, rng.choice(openings), emo_a),
-        (b.id, rng.choice(replies_mid), emo_b),
-        (a.id, line_a2, "happy" if mood > 0 else "calm"),
-        (b.id, closing_b, "happy"),
-    ]
-    if b.traits["curiosity"] > 0.65 and rng.random() < 0.45:
-        turns.append((a.id, f"நிச்சயமா {nb}, நீ கேட்டதை மனசுல வச்சிருக்கேன். கூடிய சீக்கிரம் சேர்ந்து செய்வோம்!", "warm"))
+        say(a, pick("சரி, அப்புறம் பார்க்கலாம்.", "சரி, உடம்பைப் பாத்துக்கோ."), "calm")
+        say(b, pick("சரி, போயிட்டு வா.", "நீயும் பாத்துக்கோ."), "calm")
     return turns
 
 
@@ -327,7 +246,12 @@ def record_conversation(db, a, b, hour: int, topic_key: str, topic: str, mood: i
     p_a, p_b = sorted((a.id, b.id))
     prior_talks = (rel or {}).get("talks", 0)
     category = _choose_category(a, b, rel, mood, topic_key, rng)
-    turns = _build_turns(a, b, hour, topic, category, mood, rel, eco, prior_talks, rng)
+    last = db.execute("SELECT mood FROM conversations WHERE participant_a=? AND participant_b=? "
+                      "ORDER BY hour DESC, id DESC LIMIT 1", (p_a, p_b)).fetchone()
+    said = {r[0] for r in db.execute(
+        "SELECT text FROM conversation_messages WHERE conversation_id IN (SELECT id FROM conversations "
+        "WHERE participant_a=? AND participant_b=? ORDER BY hour DESC, id DESC LIMIT 4)", (p_a, p_b))}
+    turns = _build_turns(a, b, hour, mood, category, rel, eco, last, said, rng)
 
     day = hour // 24
     season = ("Spring", "Summer", "Autumn", "Winter")[(day % 365) * 4 // 365]

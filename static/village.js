@@ -60,3 +60,14 @@
     })();
   };
 })();
+
+// Hill town: "Calcata" by LZ-Creation (CGTrader), simplified for phones.
+window.GenesisHillTown = function (scene) {
+  if (!THREE.GLTFLoader) return;
+  new THREE.GLTFLoader().load("/static/models/calcata.glb", gltf => {
+    const town = gltf.scene, s = 1.5;
+    town.scale.setScalar(s);
+    town.position.set(92 - 2.86 * s, 4.5, -92 + 1.99 * s); // centred on the hill top
+    scene.add(town);
+  }, undefined, err => console.warn("Hill town failed to load", err));
+};

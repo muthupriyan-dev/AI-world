@@ -41,9 +41,11 @@ window.GenesisScenery = function (THREE, scene) {
     }
   };
   for (let z = -105; z <= 95; z += 14) { palm(riverX(z) - 11, z); palm(riverX(z + 7) + 11, z + 7); }
+  const forest = [];
   for (let i = 0; i < 110; i++) {                 // forest belt around the outer edge
     const a = i * 2.39996, r = 88 + (i * 13) % 26, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (z > 90 || Math.abs(x - riverX(z)) < 12 || Math.abs(x) > 116 || z < -116) continue;
+    forest.push([x, z, 1.1 + (i % 3) * 0.2]);
     add(shape("DodecahedronGeometry", 2.4 + (i % 3) * 0.7, 0), leaf, x, 2.6, z);
     add(shape("CylinderGeometry", 0.4, 0.5, 2, 6), wood, x, 1, z);
   }
@@ -57,5 +59,5 @@ window.GenesisScenery = function (THREE, scene) {
     mesh.frustumCulled = false; // bounds of one piece do not cover the whole batch
     scene.add(mesh);
   }));
-  return { riverX };
+  return { riverX, forest };
 };

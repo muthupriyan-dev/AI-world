@@ -27,7 +27,7 @@ window.GenesisNature = function (THREE, scene, spots, oldTrees, blocked) {
     trees.forEach((name, k) => place(name, spots.filter((_, i) => i % trees.length === k).map(([x, z, s]) => [x, z, s * 0.65]), true));
 
     // [model, count, scale]
-    [["Bush_Common", 30, 1.1], ["Bush_Common_Flowers", 20, 1.1], ["Rock_Medium_1", 10, 0.7], ["Rock_Medium_3", 10, 0.7],
+    [["Bush_Common_Flowers", 35, 1.1], ["Rock_Medium_1", 10, 0.7], ["Rock_Medium_3", 10, 0.7],
      ["Grass_Common_Tall", 140, 0.6], ["Flower_3_Group", 30, 0.6], ["Flower_4_Group", 30, 0.55], ["Fern_1", 30, 0.55],
      ["Mushroom_Common", 20, 1]].forEach(([name, count, scale], k) => {
       const list = [];
@@ -38,6 +38,9 @@ window.GenesisNature = function (THREE, scene, spots, oldTrees, blocked) {
       }
       place(name, list, false);
     });
+    // Drop the angular placeholder forest drawn by scenery.js
+    scene.children.filter(m => m.isInstancedMesh && (m.geometry.type === "DodecahedronGeometry" || m.geometry.parameters?.radiusTop === 0.4))
+      .forEach(m => scene.remove(m));
     oldTrees.forEach(t => scene.remove(t));
   }, undefined, err => console.warn("Nature models failed to load", err));
 };

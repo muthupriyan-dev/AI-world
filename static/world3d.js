@@ -99,12 +99,12 @@ window.GenesisWorld3D = (function () {
     // ===== EXPANSIVE 160x160 VILLAGE TERRAIN =====
     const groundMat = makeMat(0x5ea84f, { roughness: 0.94 });
     addMesh(box(240, 2.4, 260), groundMat, 0, -1.2, 0);
-    window.GenesisScenery(THREE, scene);
+    const { forest } = window.GenesisScenery(THREE, scene);
     // Gentle distant rolling hills around the island border for scale & horizon beauty
     const hillMat = makeMat(0x478c41, { roughness: 0.96 });
     [[-68, -62, 26, 9], [66, -64, 30, 11], [74, 24, 22, 8], [-72, 48, 25, 9], [28, 70, 28, 8], [-38, -74, 24, 8]].forEach(([hx, hz, r, h]) => {
-      const hill = addMesh(new THREE.ConeGeometry(r, h, 9), hillMat, hx, h / 2 - 1.5, hz, scene, false, true);
-      hill.scale.set(1.3, 1, 1.0);
+      const hill = addMesh(new THREE.SphereGeometry(r, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, hx, -1.5, hz, scene, false, true);
+      hill.scale.set(1.3, (h / r) * 0.7, 1.0);
     });
 
     // Paved Cobblestone Road Network
@@ -366,6 +366,7 @@ window.GenesisWorld3D = (function () {
       if (Math.hypot(tx + 19, tz - 14) < 9) return true; // hospital
       if (Math.hypot(tx - 20, tz + 10) < 11) return true; // market
 
+      if (tx > 14 && tx < 62 && tz > -66 && tz < -34) return true; // village
       return false;
     };
     const treeSpots = [], oldTrees = [];
@@ -392,7 +393,21 @@ window.GenesisWorld3D = (function () {
       treeSpots.push([tx, tz, hs]);
     }
 
-    window.GenesisNature?.(THREE, scene, treeSpots, oldTrees, blocked);
+    // Village street: two rows of cottages facing a lane, with fences and a well
+    const lane = makeMat(0xb89a6a), fence = makeMat(0x8a5a35), stone = makeMat(0xaaa59a);
+    addMesh(box(44, 0.08, 3), lane, 38, 0.04, -50);
+    addMesh(box(3, 0.08, 48), lane, 46, 0.035, -26);
+    [22, 32, 44, 54].forEach((x, i) => {
+      makeCottage(x, -57, [0xf1e3c6, 0xe8c9a0, 0xf4ead8, 0xdfc4a4][i], [0xa4452f, 0x8a5a32, 0xb4652e, 0x7a3b2e][i], 3.9, i);
+      makeCottage(x + 2, -43, [0xe8c9a0, 0xf4ead8, 0xdfc4a4, 0xf1e3c6][i], [0x8a5a32, 0xa4452f, 0x7a3b2e, 0xb4652e][i], 3.5, i + 1);
+    });
+    for (let x = 16; x <= 60; x += 2) [-64, -36].forEach(z => {
+      addMesh(box(0.25, 1, 0.25), fence, x, 0.5, z);
+      if (x < 60) addMesh(box(2, 0.15, 0.12), fence, x + 1, 0.75, z);
+    });
+    addMesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 14), stone, 38, 0.5, -50, scene, true);
+
+    window.GenesisNature?.(THREE, scene, treeSpots.concat(forest), oldTrees, blocked);
 
     // Night Starfield
     const starCount = isMobile ? 350 : 750;

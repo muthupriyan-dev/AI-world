@@ -102,7 +102,7 @@ window.GenesisWorld3D = (function () {
     const { forest } = window.GenesisScenery(THREE, scene);
     // Gentle distant rolling hills around the island border for scale & horizon beauty
     const hillMat = makeMat(0x478c41, { roughness: 0.96 });
-    [[-108, -112, 26, 9], [92, -92, 30, 11], [118, 20, 22, 8], [-116, 60, 25, 9], [-40, -124, 24, 8]].forEach(([hx, hz, r, h]) => {
+    [[-108, -112, 26, 9], [118, 20, 22, 8], [-116, 60, 25, 9], [-40, -124, 24, 8]].forEach(([hx, hz, r, h]) => {
       const hill = addMesh(new THREE.SphereGeometry(r, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, hx, -1.5, hz, scene, false, true);
       hill.scale.set(1.3, (h / r) * 0.7, 1.0);
     });

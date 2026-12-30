@@ -67,7 +67,7 @@ window.GenesisHillTown = function (scene) {
   new THREE.GLTFLoader().load("/static/models/calcata.glb", gltf => {
     const town = gltf.scene, s = 1.5;
     town.scale.setScalar(s);
-    town.position.set(92 - 2.86 * s, 4.5, -92 + 1.99 * s); // centred on the hill top
+    town.position.set(92 - 2.86 * s, -1.5, -92 + 1.99 * s); // its own rock is the hill; skirt sunk into the ground
     scene.add(town);
   }, undefined, err => console.warn("Hill town failed to load", err));
 };

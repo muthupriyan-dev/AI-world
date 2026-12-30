@@ -22,26 +22,11 @@ window.GenesisScenery = function (THREE, scene) {
   }
   add(box(240, 0.2, 22), sand, 0, 0.02, 104);     // beach
   add(box(240, 0.2, 16), water, 0, 0.09, 122);    // sea
-  for (let i = 0; i < 46; i++) {                  // worn earth patches
-    const a = i * 2.4, r = 20 + (i * 29) % 80;
-    add(disc(1.6 + (i % 4), 0.03), dirt, Math.cos(a) * r, 0.015 + i * 0.0001, Math.sin(a) * r);
-  }
   const hut = (x, z) => {
-    add(box(5, 3, 4), wood, x, 1.5, z);
-    const roof = add(shape("ConeGeometry", 4.4, 2.6, 4), thatch, x, 4.3, z);
-    roof.rotation.y = Math.PI / 4;
-    add(box(1.2, 2, 0.2), stone, x, 1, z + 2.05);
+    const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+    window.GenesisHouse?.(g, 4.5);
   };
   [[-63, 40], [-33, 82], [-62, 92], [-30, 100], [50, 98], [74, 96]].forEach(p => hut(p[0], p[1]));
-  const palm = (x, z) => {
-    add(shape("CylinderGeometry", 0.25, 0.45, 5, 6), wood, x, 2.5, z);
-    for (let k = 0; k < 6; k++) {
-      const f = add(box(3.2, 0.12, 0.8), leaf, x + Math.cos(k) * 1.4, 4.9, z + Math.sin(k) * 1.4);
-      f.rotation.y = -k;
-    }
-  };
-  for (let z = -105; z <= 95; z += 14) { palm(riverX(z) - 11, z); palm(riverX(z + 7) + 11, z + 7); }
-  const forest = [];
   for (let i = 0; i < 110; i++) {                 // forest belt around the outer edge
     const a = i * 2.39996, r = 88 + (i * 13) % 26, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (z > 90 || Math.abs(x - riverX(z)) < 12 || Math.abs(x) > 116 || z < -116) continue;

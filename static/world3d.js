@@ -102,7 +102,7 @@ window.GenesisWorld3D = (function () {
     const { forest } = window.GenesisScenery(THREE, scene);
     // Gentle distant rolling hills around the island border for scale & horizon beauty
     const hillMat = makeMat(0x478c41, { roughness: 0.96 });
-    [[-68, -62, 26, 9], [66, -64, 30, 11], [74, 24, 22, 8], [-72, 48, 25, 9], [28, 70, 28, 8], [-38, -74, 24, 8]].forEach(([hx, hz, r, h]) => {
+    [[-108, -112, 26, 9], [108, -114, 30, 11], [118, 20, 22, 8], [-116, 60, 25, 9], [-40, -124, 24, 8]].forEach(([hx, hz, r, h]) => {
       const hill = addMesh(new THREE.SphereGeometry(r, 32, 12, 0, Math.PI * 2, 0, Math.PI / 2), hillMat, hx, -1.5, hz, scene, false, true);
       hill.scale.set(1.3, (h / r) * 0.7, 1.0);
     });
@@ -218,6 +218,7 @@ window.GenesisWorld3D = (function () {
       addMesh(box(1.6, 0.85, 0.08), makeMat(0x16a34a), 0.82, 10.2, 0, g, true);
       g.position.set(0, 0, -14.5);
       scene.add(g);
+      window.GenesisHouse?.(g, 7.5);
     })();
 
     // 2. Village Clinic / Hospital (West-North)
@@ -234,6 +235,7 @@ window.GenesisWorld3D = (function () {
       [-2.8, 2.8].forEach(wx => addMesh(box(1.1, 1.0, 0.12), windowMat, wx, 2.4, 3.45, g, false, false));
       g.position.set(-19, 0, 14);
       scene.add(g);
+      window.GenesisHouse?.(g, 6);
     })();
 
     // 3. Craft Workshop & Timber Yard (South-West of square)
@@ -250,6 +252,7 @@ window.GenesisWorld3D = (function () {
       }
       g.position.set(-22, 0, -14);
       scene.add(g);
+      window.GenesisHouse?.(g, 5);
     })();
 
     // 4. Expanded Farmlands + Barn + Spinning Windmill (East-South)
@@ -393,6 +396,31 @@ window.GenesisWorld3D = (function () {
       oldTrees.push(tree);
       treeSpots.push([tx, tz, hs]);
     }
+
+    // Realistic ground: speckled grass and dirt textures drawn on a canvas
+    const speckle = (base, tones, repeat) => {
+      const c = document.createElement("canvas"); c.width = c.height = 256;
+      const g = c.getContext("2d"); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < 9000; i++) {
+        g.fillStyle = tones[i % tones.length];
+        g.fillRect((i * 97.3) % 256, (i * i * 0.731) % 256, 1 + (i % 3), 2 + (i % 4));
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.encoding = THREE.sRGBEncoding;
+      return t;
+    };
+    const paint = (m, map) => { m.color.set(0xffffff); m.map = map; m.needsUpdate = true; };
+    paint(groundMat, speckle("#5d8c3e", ["#4c7a32", "#6f9e48", "#82a852", "#537f35", "#7c8a45"], [30, 32]));
+    paint(roadMat, speckle("#9a825f", ["#836c4c", "#b09a74", "#6f5c41", "#a8946f"], [8, 2]));
+
+    // Carts, crates, fences and lamps around the village
+    [[27, -50, 0.4], [50, -50, 2.8], [-10, 20, 1.2]].forEach(([x, z, r]) => window.GenesisProp?.(scene, "Prop_Wagon", x, z, r));
+    [[25, -54], [26, -53.2], [41, -54], [48, -46], [49, -46], [-21, 9]].forEach(([x, z]) => window.GenesisProp?.(scene, "Prop_Crate", x, z, x));
+    [22, 32, 44, 54].forEach(x => [-3, -1, 1].forEach(d => window.GenesisProp?.(scene, "Prop_WoodenFence_Single", x + d * 2, -39.5)));
+    [20, 30, 40, 52].forEach(x => {
+      addMesh(box(0.18, 2.6, 0.18), fence, x, 1.3, -47.8);
+      addMesh(box(0.45, 0.45, 0.45), windowMat, x, 2.75, -47.8);
+    });
 
     // Village street: two rows of cottages facing a lane, with fences and a well
     const lane = makeMat(0xb89a6a), fence = makeMat(0x8a5a35), stone = makeMat(0xaaa59a);

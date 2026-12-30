@@ -2,10 +2,25 @@
 (function () {
   if (!THREE.GLTFLoader) return;
   let house;
+  const loadKit = () => house ||= new Promise((ok, fail) => new THREE.GLTFLoader().load("/static/models/house.glb", ok, undefined, fail));
+  let built = 0;
+  window.GenesisProp = function (scene, name, x, z, turn = 0, scale = 1) {
+    loadKit().then(gltf => {
+      const o = gltf.scene.getObjectByName(name).clone();
+      o.position.set(x, 0, z);
+      o.rotation.y = turn;
+      o.scale.setScalar(scale);
+      scene.add(o);
+    });
+  };
   window.GenesisHouse = function (group, size) {
-    house ||= new Promise((ok, fail) => new THREE.GLTFLoader().load("/static/models/house.glb", ok, undefined, fail));
-    house.then(gltf => {
-      const model = gltf.scene.clone();
+    const n = built++;
+    loadKit().then(gltf => {
+      const model = gltf.scene.getObjectByName("House" + (n % 4)).clone();
+      const tint = [0xffffff, 0xc9b28f, 0x9fb7d0, 0xb7c99a, 0xe0a890][n % 5]; // roof colour
+      model.traverse(m => {
+        if (m.isMesh && /tile/i.test(m.material.name)) { m.material = m.material.clone(); m.material.color.set(tint); }
+      });
       model.scale.setScalar(size / 4.2);
       model.traverse(m => { m.castShadow = m.receiveShadow = true; });
       group.children.forEach(o => { o.visible = false; });

@@ -12,7 +12,9 @@ from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+import llm
 import persist
+from ai_dialogue import AIDialogue
 from engine import BATCH_HOURS, World
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -21,6 +23,19 @@ BACKUP_SECONDS = 300
 store = persist.from_env()
 persist.restore(DB_PATH, store)
 world = World(DB_PATH)
+
+
+ai = AIDialogue(world, llm.from_env(), daily_limit=int(os.getenv("LLM_DAILY_LIMIT", "100")))
+
+
+async def ai_loop() -> None:
+    """Separate from the simulation loop, so a slow API never delays a tick."""
+    while ai.provider:
+        try:
+            await asyncio.to_thread(ai.run_once)
+        except Exception as error:
+            logging.error("AI dialogue failed: %s", type(error).__name__)
+        await asyncio.sleep(max(10, int(os.getenv("LLM_INTERVAL_SECONDS", "60"))))
 
 
 def cloud_backup() -> None:
@@ -62,8 +77,10 @@ async def loop() -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     task = asyncio.create_task(loop())
+    ai_task = asyncio.create_task(ai_loop())
     yield
     task.cancel()
+    ai_task.cancel()
     await asyncio.to_thread(cloud_backup)
 
 
@@ -131,6 +148,11 @@ def get_memories(cid: int) -> list[dict]:
 @app.get("/citizens/{cid}/employment")
 def get_employment(cid: int) -> list[dict]:
     return world.employment_history(cid)
+
+
+@app.get("/ai")
+def ai_status() -> dict:
+    return ai.status()
 
 
 @app.get("/conversations")

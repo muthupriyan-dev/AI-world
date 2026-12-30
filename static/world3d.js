@@ -194,6 +194,7 @@ window.GenesisWorld3D = (function () {
       addMesh(box(0.1, 0.72, 0.68), windowMat, size / 2 + 0.04, 0.3 + wh * 0.56, 0, g, false, false);
       g.position.set(x, 0, z);
       scene.add(g);
+      window.GenesisHouse?.(g, size);
       return g;
     }
 
@@ -407,6 +408,7 @@ window.GenesisWorld3D = (function () {
     });
     addMesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 14), stone, 38, 0.5, -50, scene, true);
 
+    window.GenesisCreatures?.(scene);
     window.GenesisNature?.(THREE, scene, treeSpots.concat(forest), oldTrees, blocked);
 
     // Night Starfield

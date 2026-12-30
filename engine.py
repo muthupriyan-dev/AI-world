@@ -11,6 +11,7 @@ import clock
 import economy
 import family
 import memory
+import places
 import relationships
 import society
 import tamil_chat
@@ -159,7 +160,8 @@ class World:
             if a.activity != "socialize" or a.id in busy:
                 continue
             free = [b for b in people
-                    if b.id != a.id and b.id not in busy and b.activity in AVAILABLE]
+                    if b.id != a.id and b.id not in busy and b.activity in AVAILABLE
+                    and places.place_of(b.activity, b.job, hour) == places.place_of(a.activity, a.job, hour)]
             if free:
                 # own choice: closer people and partners are more likely, strangers still possible
                 close = {(r["a_id"] + r["b_id"] - a.id): 1 + r["affection"] / 10 + (10 if r["bond"] in ("partner", "married") else 0)
@@ -358,5 +360,6 @@ class World:
             hour = w["processed_hour"]
             return {"time": clock.calendar(hour), "paused": bool(w["paused"]),
                     "speed": w["speed"],
-                    "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24)}
+                    "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24),
+                                                 "place": places.place_of(c.activity, c.job, hour)}
                                  for c in self._citizens(db)]}

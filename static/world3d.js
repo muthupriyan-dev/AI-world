@@ -354,20 +354,28 @@ window.GenesisWorld3D = (function () {
     const trunkMat = makeMat(0x6b4628, { roughness: 0.94 });
     const pineMats = [makeMat(0x286e37), makeMat(0x318040), makeMat(0x1f5c2d)];
     const leafyMats = [makeMat(0x4a9e45), makeMat(0x62b04d)];
+    const blocked = (tx, tz) => {
+      if (Math.abs(tx) < 16 || Math.abs(tz) < 10) return true;
+      if (Math.abs(Math.abs(tz) - 24) < 3 && Math.abs(tx) < 34) return true; // ring road
+      if (Math.abs(Math.abs(tx) - 32) < 3 && Math.abs(tz) < 28) return true;
+      if (tx < -37 && tx > -60) return true; // river
+      if (Math.hypot(tx + 28, tz - 48) < 23) return true; // lake
+      if (tx > 8 && tx < 44 && tz > 3 && tz < 30) return true; // farm
+      if (tx > -48 && tx < -4 && tz < -22 && tz > -54) return true; // homes
+      if (Math.hypot(tx - 19, tz + 24) < 10) return true; // school
+      if (Math.hypot(tx + 19, tz - 14) < 9) return true; // hospital
+      if (Math.hypot(tx - 20, tz + 10) < 11) return true; // market
+
+      return false;
+    };
+    const treeSpots = [], oldTrees = [];
     for (let i = 0; i < 110; i++) {
       const angle = (i * 2.39996) % (Math.PI * 2);
       const rad = 28 + ((i * 19) % 44);
       const tx = Math.cos(angle) * rad * 1.1;
       const tz = Math.sin(angle) * rad * 1.05;
       // Exclude roads, lake, river, farm, town
-      if (Math.abs(tx) < 16 || Math.abs(tz) < 10) continue;
-      if (tx < -37 && tx > -60) continue; // river
-      if (Math.hypot(tx + 28, tz - 48) < 23) continue; // lake
-      if (tx > 8 && tx < 44 && tz > 3 && tz < 30) continue; // farm
-      if (tx > -48 && tx < -4 && tz < -22 && tz > -54) continue; // homes
-      if (Math.hypot(tx - 19, tz + 24) < 10) continue; // school
-      if (Math.hypot(tx + 19, tz - 14) < 9) continue; // hospital
-      if (Math.hypot(tx - 20, tz + 10) < 11) continue; // market
+      if (blocked(tx, tz)) continue;
 
       const hs = 0.85 + (i % 5) * 0.16;
       const tree = new THREE.Group();
@@ -380,7 +388,11 @@ window.GenesisWorld3D = (function () {
       }
       tree.position.set(tx, 0, tz);
       scene.add(tree);
+      oldTrees.push(tree);
+      treeSpots.push([tx, tz, hs]);
     }
+
+    window.GenesisNature?.(THREE, scene, treeSpots, oldTrees, blocked);
 
     // Night Starfield
     const starCount = isMobile ? 350 : 750;

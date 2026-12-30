@@ -20,6 +20,10 @@ CREATE TABLE IF NOT EXISTS conversations(
  context_json TEXT,
  summary TEXT
 );
+CREATE TABLE IF NOT EXISTS conversation_ai(
+ conversation_id INTEGER PRIMARY KEY, provider TEXT, status TEXT, created REAL,
+ outcome INTEGER, original_json TEXT
+);
 CREATE TABLE IF NOT EXISTS conversation_messages(
  id INTEGER PRIMARY KEY,
  conversation_id INTEGER REFERENCES conversations(id),
@@ -285,6 +289,8 @@ def record_conversation(db, a, b, hour: int, topic_key: str, topic: str, mood: i
         ).fetchone()
         if cutoff_row:
             cid_cut = cutoff_row[0]
-            db.execute("DELETE FROM conversation_messages WHERE conversation_id<=?", (cid_cut,))
-            db.execute("DELETE FROM conversations WHERE id<=?", (cid_cut,))
+            db.execute("DELETE FROM conversation_messages WHERE conversation_id<=? AND conversation_id NOT IN "
+                       "(SELECT conversation_id FROM conversation_ai WHERE status='done')", (cid_cut,))
+            db.execute("DELETE FROM conversations WHERE id<=? AND id NOT IN "
+                       "(SELECT conversation_id FROM conversation_ai WHERE status='done')", (cid_cut,))
     return conv_id

@@ -5,3 +5,4 @@ snapshots/
 *.db-wal
 *.db-shm
 *.tmp
+.env

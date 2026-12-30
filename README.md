@@ -48,3 +48,8 @@ Set `DATABASE_URL` (a PostgreSQL connection string) in Render's environment. The
 there every 5 minutes, on founder actions and on shutdown, and restored when the local file is
 missing. Without it, a redeploy still wipes the world. A crash can lose up to 5 minutes of founder
 actions. Run only one instance.
+
+## Optional AI dialogue
+Offline by default. To enable, set `GEMINI_API_KEY` in Render's environment (never in code or chat).
+Optional: `GEMINI_MODEL`, `LLM_DAILY_LIMIT` (100), `LLM_INTERVAL_SECONDS` (60). `GET /ai` shows status.
+Citizen names, state and memories are sent to the provider.

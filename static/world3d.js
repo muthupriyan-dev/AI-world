@@ -99,7 +99,7 @@ window.GenesisWorld3D = (function () {
     // ===== EXPANSIVE 160x160 VILLAGE TERRAIN =====
     const groundMat = makeMat(0x5ea84f, { roughness: 0.94 });
     addMesh(box(240, 2.4, 260), groundMat, 0, -1.2, 0);
-    // window.GenesisScenery(THREE, scene);
+    window.GenesisScenery(THREE, scene);
     // Gentle distant rolling hills around the island border for scale & horizon beauty
     const hillMat = makeMat(0x478c41, { roughness: 0.96 });
     [[-68, -62, 26, 9], [66, -64, 30, 11], [74, 24, 22, 8], [-72, 48, 25, 9], [28, 70, 28, 8], [-38, -74, 24, 8]].forEach(([hx, hz, r, h]) => {

@@ -138,7 +138,7 @@
       return state.community?.school ? "Village School" : "Town Square";
     }
     if (c.activity === "explore") return "Outskirts & Riverbank";
-    return "Community Plaza";
+    return c.place === "river" ? "Riverside" : "Community Plaza";
   }
   function activityInfo(c) {
     if (c.stage === "deceased") return { key: "deceased", label: "Deceased", icon: "skull", badge: "badge-rose" };

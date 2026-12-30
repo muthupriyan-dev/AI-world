@@ -98,7 +98,8 @@ window.GenesisWorld3D = (function () {
 
     // ===== EXPANSIVE 160x160 VILLAGE TERRAIN =====
     const groundMat = makeMat(0x5ea84f, { roughness: 0.94 });
-    addMesh(box(168, 2.4, 168), groundMat, 0, -1.2, 0);
+    addMesh(box(240, 2.4, 260), groundMat, 0, -1.2, 0);
+    window.GenesisScenery(THREE, scene);
     // Gentle distant rolling hills around the island border for scale & horizon beauty
     const hillMat = makeMat(0x478c41, { roughness: 0.96 });
     [[-68, -62, 26, 9], [66, -64, 30, 11], [74, 24, 22, 8], [-72, 48, 25, 9], [28, 70, 28, 8], [-38, -74, 24, 8]].forEach(([hx, hz, r, h]) => {
@@ -122,9 +123,6 @@ window.GenesisWorld3D = (function () {
     // ===== WINDING RIVER + SCENIC LAKE =====
     const sandMat = makeMat(0xd6c396, { roughness: 0.95 });
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x3b9be0, roughness: 0.16, metalness: 0.25, transparent: true, opacity: 0.9 });
-    // River channel on west side
-    addMesh(box(18, 0.12, 166), sandMat, -48, -0.02, 0);
-    const riverWater = addMesh(box(13.5, 0.16, 166), waterMat, -48, 0.05, 0);
     // Scenic Lake connected on south-west / south
     addMesh(new THREE.CylinderGeometry(20, 21, 0.14, 28), sandMat, -28, -0.02, 48);
     const lakeWater = addMesh(new THREE.CylinderGeometry(17.5, 17.5, 0.18, 28), waterMat, -28, 0.06, 48);
@@ -483,6 +481,8 @@ window.GenesisWorld3D = (function () {
       if (c.activity === "work" && (c.job === "teacher" || c.job === "scientist" || c.job === "researcher")) return [19 + spread * 0.8, schoolBuilt ? -19 : -11];
       if (c.activity === "study") return [19 + spread * 0.7, -18.5];
       if (c.activity === "explore") return [((c.id * 17 + hour * 9) % 52) - 26, ((c.id * 11 + hour * 13) % 44) - 20];
+      // The server decides where the village gathers
+      if (c.place === "river") return [-36 + spread * 1.4, 12 + ((c.id % 3) - 1) * 2.2];
       // Socialize around the Community Plaza
       const ang = (c.id * 1.15) % (Math.PI * 2);
       return [Math.cos(ang) * 4.5, Math.sin(ang) * 4.5];
@@ -512,7 +512,7 @@ window.GenesisWorld3D = (function () {
     }
 
     function setPanMode(on) { panMode = Boolean(on); }
-    function zoomBy(f) { dist = Math.max(10, Math.min(135, dist * f)); }
+    function zoomBy(f) { dist = Math.max(10, Math.min(210, dist * f)); }
 
     function selectCitizen(id, autoFollow = false) {
       selectedId = id;
@@ -735,8 +735,7 @@ window.GenesisWorld3D = (function () {
       // Animate Windmill, Fountain & Water shimmer
       if (windmillBlades) windmillBlades.rotation.z -= 0.008;
       fountainJet.scale.y = 0.85 + Math.sin(ms / 180) * 0.2;
-      riverWater.position.y = 0.04 + Math.sin(ms / 950) * 0.025;
-      lakeWater.position.y = 0.05 + Math.sin(ms / 1100) * 0.025;
+            lakeWater.position.y = 0.05 + Math.sin(ms / 1100) * 0.025;
 
       // Selection ring + Follow target
       const selected = selectedId != null ? people.get(selectedId) : null;

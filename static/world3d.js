@@ -418,7 +418,7 @@ window.GenesisWorld3D = (function () {
     [[25, -54], [26, -53.2], [41, -54], [48, -46], [49, -46], [-21, 9]].forEach(([x, z]) => window.GenesisProp?.(scene, "Prop_Crate", x, z, x));
     [22, 32, 44, 54].forEach(x => [-3, -1, 1].forEach(d => window.GenesisProp?.(scene, "Prop_WoodenFence_Single", x + d * 2, -39.5)));
     [20, 30, 40, 52].forEach(x => {
-      addMesh(box(0.18, 2.6, 0.18), fence, x, 1.3, -47.8);
+      addMesh(box(0.18, 2.6, 0.18), makeMat(0x8a5a35), x, 1.3, -47.8);
       addMesh(box(0.45, 0.45, 0.45), windowMat, x, 2.75, -47.8);
     });
 

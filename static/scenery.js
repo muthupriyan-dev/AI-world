@@ -27,6 +27,8 @@ window.GenesisScenery = function (THREE, scene) {
     window.GenesisHouse?.(g, 4.5);
   };
   [[-63, 40], [-33, 82], [-62, 92], [-30, 100], [50, 98], [74, 96]].forEach(p => hut(p[0], p[1]));
+  const forest = [];
+  for (let z = -105; z <= 95; z += 14) forest.push([riverX(z) - 11, z, 1], [riverX(z + 7) + 11, z + 7, 0.9]); // river trees
   for (let i = 0; i < 110; i++) {                 // forest belt around the outer edge
     const a = i * 2.39996, r = 88 + (i * 13) % 26, x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (z > 90 || Math.abs(x - riverX(z)) < 12 || Math.abs(x) > 116 || z < -116) continue;

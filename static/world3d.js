@@ -398,15 +398,21 @@ window.GenesisWorld3D = (function () {
     }
 
     // Realistic ground: speckled grass and dirt textures drawn on a canvas
+    // Pixels live in a normal array, so the phone cannot drop them the way it can drop a canvas
     const speckle = (base, tones, repeat) => {
-      const c = document.createElement("canvas"); c.width = c.height = 256;
-      const g = c.getContext("2d"); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+      const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      const size = 256, data = new Uint8Array(size * size * 4);
+      const dot = (x, y, c) => data.set([...c, 255], ((y % size) * size + (x % size)) * 4);
+      const back = rgb(base), shades = tones.map(rgb);
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) dot(x, y, back);
       for (let i = 0; i < 9000; i++) {
-        g.fillStyle = tones[i % tones.length];
-        g.fillRect((i * 97.3) % 256, (i * i * 0.731) % 256, 1 + (i % 3), 2 + (i % 4));
+        const x = Math.floor((i * 97.3) % size), y = Math.floor((i * i * 0.731) % size);
+        for (let w = 0; w <= i % 3; w++) for (let h = 0; h < 2 + (i % 4); h++) dot(x + w, y + h, shades[i % shades.length]);
       }
-      const t = new THREE.CanvasTexture(c);
+      const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
       t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.encoding = THREE.sRGBEncoding;
+      t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+      t.needsUpdate = true;
       return t;
     };
     const paint = (m, map) => { m.color.set(0xffffff); m.map = map; m.needsUpdate = true; };

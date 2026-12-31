@@ -694,6 +694,7 @@ window.GenesisWorld3D = (function () {
 
       const showWeather = prefs.weather && (currentSeason === "Autumn" || currentSeason === "Winter" || currentSeason === "Spring");
       weather.visible = showWeather;
+      window.GenesisStorm?.(scene, t, prefs.weather);
       if (currentSeason === "Autumn") { wMat.color.setHex(0x9bc8ff); wMat.size = 0.24; }
       else if (currentSeason === "Winter") { wMat.color.setHex(0xffffff); wMat.size = 0.36; }
       else { wMat.color.setHex(0xfef9c3); wMat.size = 0.24; }

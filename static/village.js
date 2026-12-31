@@ -45,7 +45,9 @@
         source.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
         const clips = source.animations;
         const clip = ["Flying", "WalkSlow", "Walk", "Idle", "Jump"].map(n => clips.find(a => a.name.endsWith(n))).find(Boolean) || clips[0];
-        for (let i = 0; i < count; i++) {
+        // phones with 4 GB memory or less get half the animals
+        const shown = (navigator.deviceMemory || 8) <= 4 ? Math.ceil(count / 2) : count;
+        for (let i = 0; i < shown; i++) {
           const model = THREE.SkeletonUtils.clone(source);
           const mixer = new THREE.AnimationMixer(model);
           if (clip) mixer.clipAction(clip).play();
@@ -62,7 +64,7 @@
         const k = (a.moves ? t * (a.fly ? 0.6 : 0.15) : 0) + a.phase;
         a.model.position.set(a.cx + Math.cos(k) * 3, a.fly + (a.fly ? Math.sin(k * 3) * 0.3 : 0), a.cz + Math.sin(k) * 3);
         a.model.rotation.y = -k; // face the way it is moving
-        a.mixer.update(dt);
+        if (window.GenesisVisible(a.model)) a.mixer.update(dt);
       });
     })();
   };
@@ -120,4 +122,31 @@ window.GenesisHillTown = function (scene) {
     rain.userData.storm = storm;
     if (raining && scene.fog) scene.fog.density = 0.009;
   };
+})();
+
+// Phone performance: if frames stay slow, lower sharpness first, then shadows.
+(function () {
+  let start = 0, frames = 0, level = 0, last = 0, camera = null;
+  window.GenesisPerf = function (renderer, cam, ms) {
+    camera = cam;
+    const gap = ms - last;
+    last = ms;
+    window.GenesisSeen = performance.now();
+    if (!start || gap > 500) { start = ms; frames = 0; return; } // first frame, or back from another tab
+    frames++;
+    if (ms - start < 4000) return;
+    const fps = frames * 1000 / (ms - start);
+    start = ms;
+    frames = 0;
+    if (fps >= 24 || level >= 3) return;
+    level++;
+    if (level === 1) renderer.setPixelRatio(1);
+    if (level === 2) renderer.shadowMap.enabled = false;
+    if (level === 3) renderer.setPixelRatio(0.75);
+    renderer.shadowMap.needsUpdate = true;
+    console.info(`Slow frames (${fps.toFixed(0)} fps): quality lowered to level ${level}`);
+  };
+  // Animals only animate while the 3D view is drawing and they are near enough to see
+  window.GenesisVisible = object =>
+    performance.now() - (window.GenesisSeen || 0) < 500 && (!camera || camera.position.distanceTo(object.position) < 110);
 })();

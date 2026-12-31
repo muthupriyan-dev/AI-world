@@ -854,6 +854,7 @@ window.GenesisWorld3D = (function () {
         lookTarget.z + Math.cos(yaw) * Math.cos(pitch) * dist
       );
       camera.lookAt(lookTarget);
+      window.GenesisPerf?.(renderer, camera, ms);
       renderer.render(scene, camera);
 
       // LOD projected citizen labels with de-overlapping

@@ -34,19 +34,21 @@
     // [file, how many, height, centre x, centre z, flying height]
     [["Frog", 4, 0.5, -28, 66, 0], ["Rat", 3, 0.45, 50, 20, 0], ["Snake", 2, 0.45, -60, -30, 0],
      ["Spider", 3, 0.55, 58, -15, 0], ["Wasp", 6, 0.5, 24, 40, 2]].forEach(([name, count, height, cx, cz, fly]) => {
-      for (let i = 0; i < count; i++) {
-        new THREE.FBXLoader().load(`/static/models/creatures/${name}.fbx`, model => {
-          const size = new THREE.Box3().setFromObject(model).getSize(new THREE.Vector3());
-          model.scale.multiplyScalar(height / (size.y || 1));
-          model.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
-          const clips = model.animations;
-          const clip = ["Flying", "Walk", "Jump", "Idle"].map(n => clips.find(a => a.name.endsWith(n))).find(Boolean) || clips[0];
+      // download and parse each species once, then clone it
+      new THREE.FBXLoader().load(`/static/models/creatures/${name}.fbx`, source => {
+        const size = new THREE.Box3().setFromObject(source).getSize(new THREE.Vector3());
+        source.scale.multiplyScalar(height / (size.y || 1));
+        source.traverse(m => { if (m.isMesh) m.frustumCulled = false; });
+        const clips = source.animations;
+        const clip = ["Flying", "Walk", "Jump", "Idle"].map(n => clips.find(a => a.name.endsWith(n))).find(Boolean) || clips[0];
+        for (let i = 0; i < count; i++) {
+          const model = THREE.SkeletonUtils.clone(source);
           const mixer = new THREE.AnimationMixer(model);
           if (clip) mixer.clipAction(clip).play();
           scene.add(model);
           animals.push({ model, mixer, cx: cx + i * 2, cz: cz + i * 1.5, fly, phase: i * 2.1 });
-        }, undefined, err => console.warn(name + " failed to load", err));
-      }
+        }
+      }, undefined, err => console.warn(name + " failed to load", err));
     });
     (function loop() {
       requestAnimationFrame(loop);

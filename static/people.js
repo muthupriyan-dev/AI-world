@@ -60,7 +60,7 @@
     p.body.visible = walking || !(p.data.activity === "sleep" || p.data.activity === "eat");
     if (!p.mixer) return;
     const a = p.data.activity;
-    const name = walking ? "Walk_Loop" : a === "socialize" ? "Idle_Talking_Loop"
+    const name = walking ? "Walk_Loop" : a === "socialize" || p.data.talk_with ? "Idle_Talking_Loop"
       : a === "eat" || a === "study" ? "Sitting_Idle_Loop" : "Idle_Loop";
     const next = p.actions[name];
     if (next && next !== p.current) {

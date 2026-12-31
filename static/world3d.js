@@ -540,6 +540,13 @@ window.GenesisWorld3D = (function () {
       if (c.activity === "work" && (c.job === "teacher" || c.job === "scientist" || c.job === "researcher")) return [19 + spread * 0.8, schoolBuilt ? -19 : -11];
       if (c.activity === "study") return [19 + spread * 0.7, -18.5];
       if (c.activity === "explore") return [((c.id * 17 + hour * 9) % 52) - 26, ((c.id * 11 + hour * 13) % 44) - 20];
+      // Two people who are talking stand together, at a spot shared by the pair
+      if (c.talk_with) {
+        const pair = Math.min(c.id, c.talk_with), side = c.id === pair ? -0.75 : 0.75;
+        const a = (pair * 1.15) % (Math.PI * 2);
+        const [x, z] = c.place === "river" ? [-36, 12 + ((pair % 3) - 1) * 2.2] : [Math.cos(a) * 4.8, Math.sin(a) * 4.8];
+        return [x + side, z];
+      }
       // The server decides where the village gathers
       if (c.place === "river") return [-36 + spread * 1.4, 12 + ((c.id % 3) - 1) * 2.2];
       // Socialize around the Community Plaza
@@ -791,6 +798,8 @@ window.GenesisWorld3D = (function () {
           p.g.rotation.y = Math.atan2(step.x, step.z);
           p.g.position.add(step.clampLength(0, running ? 0.11 : 0.065));
         }
+        const friend = !walking && p.data.talk_with && people.get(p.data.talk_with);
+        if (friend) p.g.rotation.y = Math.atan2(friend.g.position.x - p.g.position.x, friend.g.position.z - p.g.position.z);
         if (window.GenesisCharacters) window.GenesisCharacters.animateFigure(p, ms, walking, running);
       }
 

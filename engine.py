@@ -358,8 +358,12 @@ class World:
         with self._db(write=False) as db:
             w = db.execute("SELECT * FROM world").fetchone()
             hour = w["processed_hour"]
+            talk = {}  # who talked with whom in the hour that just ran
+            for a, b in db.execute("SELECT participant_a, participant_b FROM conversations WHERE hour=?", (hour - 1,)):
+                talk[a], talk[b] = b, a
             return {"time": clock.calendar(hour), "paused": bool(w["paused"]),
                     "speed": w["speed"],
                     "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24),
-                                                 "place": places.place_of(c.activity, c.job, hour)}
+                                                 "place": places.place_of(c.activity, c.job, hour),
+                                                 "talk_with": talk.get(c.id)}
                                  for c in self._citizens(db)]}

@@ -58,6 +58,18 @@ def decide(c: Citizen, hod: int, rng: random.Random, age: int = 20) -> str:
     wake, bed = routine(c)
     night = hod < wake or hod >= bed
     meal = hod in (wake + 1, 13, 19)
+    # Daily routine: urgent needs first, then the clock, then personality
+    if night and c.hunger < 80:
+        return "sleep"  # sleep through the night instead of re-deciding every hour
+    if c.hunger >= 70:
+        return "eat"
+    if c.health < 30 or c.energy < 15:
+        return "sleep"  # sick or exhausted: rest
+    if not night and not meal and c.hunger < 60:
+        if age >= 18 and c.job and wake < hod < 17:
+            return "work"
+        if 5 <= age < 18 and 9 <= hod < 15:
+            return "study"
     scores = {
         "sleep": (100 - c.energy) * (1.6 if night else 0.6),
         "eat": c.hunger * 1.2 + (25 if meal else 0),

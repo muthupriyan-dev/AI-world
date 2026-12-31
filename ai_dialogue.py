@@ -45,7 +45,7 @@ def parse(raw: str, ids: set) -> tuple[list, int]:
 
 
 class AIDialogue:
-    def __init__(self, world, provider, daily_limit: int = 100, clock=time.time,
+    def __init__(self, world, provider=None, daily_limit: int = 100, clock=time.time,
                  providers: list | None = None):
         # with two or more providers, each citizen speaks through their own
         self.providers = providers or []

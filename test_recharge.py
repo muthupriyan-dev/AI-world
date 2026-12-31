@@ -36,12 +36,12 @@ class EachTheirOwnTest(test_ai.AITest.__bases__[0]):
 
     def test_two_providers_take_turns(self):
         a, b = test_ai.Double(LINE), test_ai.Double(LINE)
-        self.assertTrue(AIDialogue(self.w, None, providers=[a, b]).run_once())
+        self.assertTrue(AIDialogue(self.w, providers=[a, b]).run_once())
         self.assertEqual((a.calls, b.calls), (2, 2))
 
     def test_used_up_provider_puts_its_citizen_to_sleep(self):
         good, empty = test_ai.Double(LINE), test_ai.Double(llm.QuotaExhausted(900))
-        ai = AIDialogue(self.w, None, providers=[good, empty])
+        ai = AIDialogue(self.w, providers=[good, empty])
         before = self.texts()
         self.assertFalse(ai.run_once())
         self.assertEqual(before, self.texts())

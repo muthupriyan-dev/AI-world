@@ -25,7 +25,7 @@ persist.restore(DB_PATH, store)
 world = World(DB_PATH)
 
 
-ai = AIDialogue(world, llm.from_env(), daily_limit=int(os.getenv("LLM_DAILY_LIMIT", "100")))
+ai = AIDialogue(world, providers=llm.all_from_env(), daily_limit=int(os.getenv("LLM_DAILY_LIMIT", "100")))
 
 
 async def ai_loop() -> None:

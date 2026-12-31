@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS citizens(
  generation INTEGER, traits TEXT, parent_a INTEGER REFERENCES citizens(id),
  parent_b INTEGER REFERENCES citizens(id), energy REAL, hunger REAL,
  social REAL, health REAL, happiness REAL, activity TEXT);
+CREATE TABLE IF NOT EXISTS llm_rest(citizen_id INTEGER PRIMARY KEY, until REAL);
 CREATE TABLE IF NOT EXISTS events(
  id INTEGER PRIMARY KEY, hour INTEGER, kind TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS history(
@@ -93,9 +94,13 @@ class World:
                    f"ON CONFLICT(id) DO UPDATE SET {updates}", [row[k] for k in COLS])
 
     def _citizens(self, db) -> list[Citizen]:
-        return [Citizen(**(dict(r) | {"traits": json.loads(r["traits"]),
+        resting = {r[0] for r in db.execute("SELECT citizen_id FROM llm_rest WHERE until>?", (time.time(),))}
+        people = [Citizen(**(dict(r) | {"traits": json.loads(r["traits"]),
                                        "skills": json.loads(r["skills"] or "{}")}))
                 for r in db.execute("SELECT * FROM citizens ORDER BY id")]
+        for c in people:
+            c.resting = c.id in resting  # not saved with the citizen
+        return people
 
     def advance(self, now: float | None = None, max_hours: int = BATCH_HOURS) -> int:
         """Process pending sim hours (also catches up after downtime)."""
@@ -365,5 +370,6 @@ class World:
                     "speed": w["speed"],
                     "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24),
                                                  "place": places.place_of(c.activity, c.job, hour),
-                                                 "talk_with": talk.get(c.id)}
+                                                 "talk_with": talk.get(c.id),
+                                                 "recharging": getattr(c, "resting", False)}
                                  for c in self._citizens(db)]}

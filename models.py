@@ -58,6 +58,8 @@ def decide(c: Citizen, hod: int, rng: random.Random, age: int = 20) -> str:
     wake, bed = routine(c)
     night = hod < wake or hod >= bed
     meal = hod in (wake + 1, 13, 19)
+    if getattr(c, "resting", False):  # their AI allowance is used up: sleep until it refills
+        return "eat" if c.hunger >= 70 else "sleep"
     # Daily routine: urgent needs first, then the clock, then personality
     if night and c.hunger < 80:
         return "sleep"  # sleep through the night instead of re-deciding every hour

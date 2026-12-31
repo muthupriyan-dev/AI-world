@@ -60,7 +60,11 @@
     p.body.visible = walking || !(p.data.activity === "sleep" || p.data.activity === "eat");
     if (!p.mixer) return;
     const a = p.data.activity;
-    const name = walking ? "Walk_Loop" : a === "socialize" || p.data.talk_with ? "Idle_Talking_Loop"
+    // A movement for each job
+    const WORK = { farmer: "PickUp_Table", builder: "Fixing_Kneeling", craftsman: "Fixing_Kneeling",
+      engineer: "Fixing_Kneeling", doctor: "Interact", merchant: "Interact", scientist: "Interact",
+      researcher: "Interact", teacher: "Idle_Talking_Loop" };
+    const name = walking ? "Walk_Loop" : a === "work" && WORK[p.data.job] ? WORK[p.data.job] : a === "socialize" || p.data.talk_with ? "Idle_Talking_Loop"
       : a === "eat" || a === "study" ? "Sitting_Idle_Loop" : "Idle_Loop";
     const next = p.actions[name];
     if (next && next !== p.current) {

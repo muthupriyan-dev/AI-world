@@ -25,6 +25,11 @@ class RoutineTest(unittest.TestCase):
         self.assertEqual(self.pick(citizen(), 10), "work")
         self.assertEqual(self.pick(citizen(), 10, age=10), "study")
 
+    def test_no_job_means_no_work(self):
+        c = citizen()
+        c.job = None
+        self.assertNotIn("work", {self.pick(c, h) for h in range(24)})
+
     def test_sick_citizen_rests(self):
         self.assertEqual(self.pick(citizen(health=10), 10), "sleep")
 

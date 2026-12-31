@@ -737,7 +737,7 @@ window.GenesisWorld3D = (function () {
 
         const el = labelEls.get(c.id);
         const act = activityDisplay(c);
-        el.innerHTML = `${prefs.showActivity ? `<span class="w-dot" style="background:${act.color}"></span>` : ""}<span>${escapeHtml(c.name)}</span>${prefs.showActivity ? `<span style="opacity:.68;font-weight:500">· ${escapeHtml(act.label)}</span>` : ""}`;
+        el.innerHTML = `${prefs.showActivity ? `<span class="w-dot" style="background:${act.color}"></span>` : ""}<span>${escapeHtml(c.name)}</span>${prefs.showActivity ? `<span style="opacity:.68;font-weight:500">· ${escapeHtml(c.activity === "work" && c.job ? act.label + " · " + c.job : act.label)}</span>` : ""}`;
         el.classList.toggle("selected", c.id === selectedId);
       }
       for (const [id, p] of people) {

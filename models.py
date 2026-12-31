@@ -78,6 +78,8 @@ def decide(c: Citizen, hod: int, rng: random.Random, age: int = 20) -> str:
         "create": 0 if night else 15 + 50 * t["creativity"],
         "work": 0 if night else 20 + 50 * t["ambition"],
     }
+    if age >= 18 and not c.job:
+        del scores["work"]  # nothing to do until the village gives them a job
     if age < 18:  # no jobs for children
         del scores["work"]
         if age >= 5 and not night:

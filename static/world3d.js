@@ -440,10 +440,19 @@ window.GenesisWorld3D = (function () {
       addMesh(box(0.25, 1, 0.25), fence, x, 0.5, z);
       if (x < 60) addMesh(box(2, 0.15, 0.12), fence, x + 1, 0.75, z);
     });
-    addMesh(new THREE.CylinderGeometry(1.2, 1.2, 1, 14), stone, 38, 0.5, -50, scene, true);
+    // well: stone ring, water, two posts and a little roof
+    addMesh(new THREE.CylinderGeometry(1.2, 1.3, 1, 14), stone, 38, 0.5, -50, scene, true);
+    addMesh(new THREE.CylinderGeometry(0.9, 0.9, 0.06, 14), makeMat(0x2f6f8f), 38, 1.03, -50);
+    [-1.05, 1.05].forEach(d => addMesh(box(0.2, 2.4, 0.2), fence, 38 + d, 1.2, -50));
+    addMesh(new THREE.ConeGeometry(1.8, 0.9, 4), makeMat(0xa4452f), 38, 2.8, -50);
 
     window.GenesisHillTown?.(scene);
     window.GenesisCreatures?.(scene);
+    // no trees in the middle of a road or bridge
+    const clear = forest.filter(([x, z]) => Math.abs(x) > 6 && Math.abs(z) > 6 &&
+      !(Math.abs(Math.abs(z) - 24) < 4 && Math.abs(x) < 36));
+    forest.length = 0;
+    forest.push(...clear);
     treeSpots.concat(forest).forEach(([x, z]) => window.GenesisPath?.block(x, z, 0.8));
     window.GenesisNature?.(THREE, scene, treeSpots.concat(forest), oldTrees, blocked);
 

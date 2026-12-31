@@ -56,6 +56,8 @@
 
   C.animateFigure = function (p, ms, walking, running) {
     animate(p, ms, walking, running);
+    // Sleeping and eating happen at home: once they arrive they are indoors (the name label stays)
+    p.body.visible = walking || !(p.data.activity === "sleep" || p.data.activity === "eat");
     if (!p.mixer) return;
     const a = p.data.activity;
     const name = walking ? "Walk_Loop" : a === "socialize" ? "Idle_Talking_Loop"

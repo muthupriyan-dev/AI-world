@@ -438,6 +438,7 @@ window.GenesisWorld3D = (function () {
 
     window.GenesisHillTown?.(scene);
     window.GenesisCreatures?.(scene);
+    treeSpots.concat(forest).forEach(([x, z]) => window.GenesisPath?.block(x, z, 0.8));
     window.GenesisNature?.(THREE, scene, treeSpots.concat(forest), oldTrees, blocked);
 
     // Night Starfield
@@ -778,11 +779,14 @@ window.GenesisWorld3D = (function () {
 
       // Animate citizens with rich GenesisCharacters motion
       for (const p of people.values()) {
-        const step = p.target.clone().sub(p.g.position);
+        const way = window.GenesisPath?.next(p);
+        const step = p.target.clone();
+        if (way) step.set(way[0], 0, way[1]);
+        step.sub(p.g.position);
         step.y = 0;
         const dLeft = step.length();
         const walking = dLeft > 0.16;
-        const running = walking && (dLeft > 12 || p.data.activity === "explore");
+        const running = walking && (p.g.position.distanceTo(p.target) > 12 || p.data.activity === "explore");
         if (walking) {
           p.g.rotation.y = Math.atan2(step.x, step.z);
           p.g.position.add(step.clampLength(0, running ? 0.11 : 0.065));

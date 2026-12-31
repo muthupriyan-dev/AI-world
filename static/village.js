@@ -15,6 +15,7 @@
   };
   window.GenesisHouse = function (group, size) {
     const n = built++;
+    window.GenesisPath?.block(group.position.x, group.position.z, size * 0.55);
     loadKit().then(gltf => {
       const model = gltf.scene.getObjectByName("House" + (n % 4)).clone();
       const tint = [0xffffff, 0xc9b28f, 0x9fb7d0, 0xb7c99a, 0xe0a890][n % 5]; // roof colour

@@ -15,8 +15,13 @@ def sim_hour(ws: float) -> int:
     return int(ws * HOURS_PER_YEAR // WEEK_S)
 
 
-def calendar(hour: int) -> dict:
+def sim_hour_float(ws: float) -> float:
+    return float(ws * HOURS_PER_YEAR / WEEK_S)
+
+
+def calendar(hour: int, hour_float: float | None = None) -> dict:
     day, hod = divmod(hour, 24)
     year, doy = divmod(day, 365)
-    return {"year": year + 1, "day": doy + 1, "hour": hod,
+    hf = float(hod) if hour_float is None else max(0.0, min(23.9999, hour_float % 24.0))
+    return {"year": year + 1, "day": doy + 1, "hour": hod, "hour_float": round(hf, 4),
             "season": SEASONS[doy * 4 // 365], "is_night": hod < 6 or hod >= 19}

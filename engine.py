@@ -359,14 +359,18 @@ class World:
                        (now, ws, w["speed"] if speed is None else speed,
                         w["paused"] if paused is None else int(paused)))
 
-    def state(self) -> dict:
+    def state(self, now: float | None = None) -> dict:
         with self._db(write=False) as db:
             w = db.execute("SELECT * FROM world").fetchone()
             hour = w["processed_hour"]
             talk = {}  # who talked with whom in the hour that just ran
             for a, b in db.execute("SELECT participant_a, participant_b FROM conversations WHERE hour=?", (hour - 1,)):
                 talk[a], talk[b] = b, a
-            return {"time": clock.calendar(hour), "paused": bool(w["paused"]),
+            ws = (w["anchor_world"] if now is None else
+                  clock.world_seconds(w["anchor_real"], w["anchor_world"],
+                                      w["speed"], bool(w["paused"]), now))
+            frac = max(0.0, min(0.9999, clock.sim_hour_float(ws) - hour))
+            return {"time": clock.calendar(hour, (hour % 24) + frac), "paused": bool(w["paused"]),
                     "speed": w["speed"],
                     "citizens": [asdict(c) | {"age": c.age(hour // 24), "stage": c.stage(hour // 24),
                                                  "place": places.place_of(c.activity, c.job, hour),

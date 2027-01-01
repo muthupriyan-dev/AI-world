@@ -1163,6 +1163,24 @@
     $("#world-labels-btn")?.addEventListener("click", () => { state.prefs.showCitizenLabels = !state.prefs.showCitizenLabels; savePrefs(); state.worldInstance?.setPrefs(state.prefs); syncWorldTools(); });
     $("#world-buildings-btn")?.addEventListener("click", () => { state.prefs.showBuildingLabels = !state.prefs.showBuildingLabels; savePrefs(); state.worldInstance?.setPrefs(state.prefs); syncWorldTools(); });
     $("#world-activity-btn")?.addEventListener("click", () => { state.prefs.showActivity = !state.prefs.showActivity; savePrefs(); state.worldInstance?.setPrefs(state.prefs); syncWorldTools(); });
+    $("#world-audio-btn")?.addEventListener("click", () => {
+      const btn = $("#world-audio-btn");
+      const next = !(state.worldInstance?.isAudioEnabled?.() || false);
+      const on = state.worldInstance?.setAudioEnabled?.(next) ?? false;
+      btn?.classList.toggle("active", on);
+      if (btn && window.icon) btn.querySelector("svg")?.replaceWith(Object.assign(document.createElement("span"), { innerHTML: window.icon(on ? "volume" : "volumeOff", "", 15) }).firstChild);
+      toast(on ? "Ambient village audio enabled" : "Ambient audio muted");
+    });
+    const skyModes = [{ label: "Live", h: null }, { label: "Dawn", h: 6.2 }, { label: "Noon", h: 12.2 }, { label: "Sunset", h: 18.2 }, { label: "Night", h: 22.0 }];
+    let skyIdx = 0;
+    $("#world-sky-btn")?.addEventListener("click", () => {
+      skyIdx = (skyIdx + 1) % skyModes.length;
+      const mode = skyModes[skyIdx];
+      state.worldInstance?.setTimePreview?.(mode.h);
+      const lbl = $("#world-sky-label"); if (lbl) lbl.textContent = mode.label;
+      $("#world-sky-btn")?.classList.toggle("active", mode.h != null);
+      toast(mode.h == null ? "Lighting synced to live sim time" : `Lighting preview: ${mode.label}`);
+    });
     $("#world-zoom-in")?.addEventListener("click", () => state.worldInstance?.zoomBy(0.84));
     $("#world-zoom-out")?.addEventListener("click", () => state.worldInstance?.zoomBy(1.18));
     $("#world-reset-btn")?.addEventListener("click", () => state.worldInstance?.resetCamera());

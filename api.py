@@ -137,7 +137,7 @@ async def load_world(request: Request, x_admin_token: str = Header("")) -> dict:
 
 @app.get("/world")
 def get_world() -> dict:
-    return world.state()
+    return world.state(now=time.time())
 
 
 @app.get("/citizens/{cid}/memories")

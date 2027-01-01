@@ -82,8 +82,9 @@
     ];
     const shownScale = (navigator.deviceMemory || 8) <= 4 ? 0.5 : 1;
 
-    specs.forEach(([name, count, height, cx, cz, fly, range]) => {
-      new THREE.FBXLoader().load(`/static/models/creatures/${name}.fbx`, source => {
+    // Animals load one by one, after the village is on screen.
+    specs.forEach(([name, count, height, cx, cz, fly, range], order) => {
+      setTimeout(() => new THREE.FBXLoader().load(`/static/models/creatures/${name}.fbx`, source => {
         const size = new THREE.Box3().setFromObject(source).getSize(new THREE.Vector3());
         source.scale.multiplyScalar(height / (size.y || 1));
         source.traverse(m => {
@@ -117,7 +118,7 @@
             phase: i * 1.9 + Math.random() * 3,
           });
         }
-      }, undefined, err => console.warn(name + " failed to load", err));
+      }, undefined, err => console.warn(name + " failed to load", err)), 4000 + order * 400);
     });
 
     const hFn = heightAt();
@@ -168,32 +169,6 @@
     };
   };
 
-  // Distant Hill Town ("Calcata" by LZ-Creation, CGTrader) — enriched with limestone/terracotta PBR shader
-  window.GenesisHillTown = function (scene) {
-    if (!THREE.GLTFLoader) return;
-    new THREE.GLTFLoader().load("/static/models/calcata.glb", gltf => {
-      const town = gltf.scene, s = 1.55;
-      const tex = window.GenesisTerrain?.createTextures?.();
-      town.traverse(m => {
-        if (!m.isMesh) return;
-        m.castShadow = true;
-        m.receiveShadow = true;
-        // Replace untextured flat single material with warm cliffside stone & terracotta tint
-        m.material = new THREE.MeshStandardMaterial({
-          color: 0xd9c5ab,
-          map: tex?.plaster?.map || null,
-          bumpMap: tex?.stone?.bumpMap || null,
-          bumpScale: 0.22,
-          roughness: 0.88,
-          metalness: 0.02,
-        });
-      });
-      town.scale.setScalar(s);
-      const gy = heightAt()(92, -92);
-      town.position.set(92 - 2.86 * s, Math.max(-1.5, gy - 2.2), -92 + 1.99 * s);
-      scene.add(town);
-    }, undefined, err => console.warn("Hill town failed to load", err));
-  };
 
   // Unified Rain & Lightning system (driven by world3d.js main loop — no separate rAF!)
   (function () {

@@ -193,9 +193,17 @@ def get_events() -> list[dict]:
     return world.events()
 
 
+failed_logins: list[float] = []
+
+
 def founder(token: str) -> None:
+    now = time.monotonic()
+    failed_logins[:] = [t for t in failed_logins if now - t < 60]
+    if len(failed_logins) >= 10:
+        raise HTTPException(429, "too many wrong tokens, wait a minute")
     expected = os.getenv("GENESIS_ADMIN_TOKEN", "")
     if not expected or not secrets.compare_digest(token.encode(), expected.encode()):
+        failed_logins.append(now)
         raise HTTPException(401, "founder token required")
 
 

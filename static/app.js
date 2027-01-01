@@ -224,22 +224,12 @@
 
   async function refreshCore() {
     try {
-      const [world, economy, community, family, events, relationships, history] = await Promise.all([
-        apiJson("/world"),
-        apiJson("/economy"),
-        apiJson("/community"),
-        apiJson("/family"),
-        apiJson("/events"),
-        apiJson("/relationships"),
-        apiJson("/history?limit=180").catch(() => []),
-      ]);
-      state.world = world;
-      state.economy = economy;
-      state.community = community;
-      state.family = family;
-      state.events = events;
-      state.relationships = relationships;
-      state.history = history;
+      // One failed endpoint keeps its old data; only /world and /economy are essential.
+      const keys = ["world", "economy", "community", "family", "events", "relationships", "history"];
+      const results = await Promise.allSettled(keys.map(k => apiJson(k === "history" ? "/history?limit=180" : `/${k}`)));
+      results.forEach((r, i) => { if (r.status === "fulfilled") state[keys[i]] = r.value; });
+      if (results[0].status === "rejected" || !state.economy) throw new Error("offline");
+      const { world, economy, community } = state;
       state.online = true;
 
       if (state.worldInstance) state.worldInstance.updateState(world, economy, community);

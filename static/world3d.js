@@ -529,7 +529,6 @@ window.GenesisWorld3D = (function () {
     addMesh(new THREE.ConeGeometry(1.85, 0.95, 4), roofTileMat(0xa4452f), 38, 2.8, -50, scene, true).rotation.y = Math.PI / 4;
 
     // Hill town, creatures & nature (creatures updated in unified loop!)
-    window.GenesisHillTown?.(scene);
     const creatures = window.GenesisCreatures?.(scene) || { update() {} };
     const clear = forest.filter(([x, z]) => Math.abs(x) > 6 && Math.abs(z) > 6 && !(Math.abs(Math.abs(z) - 24) < 4 && Math.abs(x) < 36));
     forest.length = 0; forest.push(...clear);

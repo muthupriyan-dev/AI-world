@@ -76,7 +76,7 @@
       sunInt: lerp(k0.sunInt, k1.sunInt, t) * (1 - rainFactor * 0.55),
       ambInt: lerp(k0.ambInt, k1.ambInt, t) * (1 - rainFactor * 0.18),
       exposure: lerp(k0.exp, k1.exp, t),
-      fogDensity: lerp(0.0033, 0.0058, nightAmt) + rainFactor * 0.0046 + (season === "Autumn" ? 0.001 : 0),
+      fogDensity: lerp(0.0018, 0.0030, nightAmt) + rainFactor * 0.0030 + (season === "Autumn" ? 0.0005 : 0),
     };
   }
 

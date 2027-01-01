@@ -9,6 +9,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -85,6 +86,16 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="GENESIS", lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
+
+
+@app.middleware("http")
+async def cache_models(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/models/") and response.status_code == 200:
+        response.headers["Cache-Control"] = "public, max-age=604800"
+    return response
+
 os.makedirs(os.path.join(BASE_DIR, "static"), exist_ok=True)
 app.mount("/static", StaticFiles(directory=os.path.join(BASE_DIR, "static")), name="static")
 

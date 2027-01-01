@@ -55,7 +55,7 @@ window.GenesisWorld3D = (function () {
     scene.background = new THREE.Color(0x93d1ff);
     scene.fog = new THREE.FogExp2(0xbde0fa, 0.0036);
 
-    const camera = new THREE.PerspectiveCamera(45, 1, 0.6, 620);
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.6, 1200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: isMobile ? "low-power" : "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, prefs.highQuality ? 2 : 1.35));
     renderer.shadowMap.enabled = prefs.highQuality;
